@@ -1,0 +1,28 @@
+name: midad
+description: "مداد — مكتبة شخصية وسجل قراءة واقتباسات ودفتر كتابة، يعمل دون إنترنت"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+# No third-party runtime dependencies: persistence uses a small Android
+# platform channel (SharedPreferences) implemented in MainActivity.kt.
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: NotoArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700
