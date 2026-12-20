@@ -1,124 +1,156 @@
 import 'package:flutter/material.dart';
 
-/// The only place colors are defined in Midad.
-///
-/// Warm cream ground, calm blue, warm beige / gold / brown accents
-/// (after the owner's design inspiration: cream, gold, brown).
-/// Widgets must reference these constants — never raw `Color(0x…)` values.
-class AppColors {
-  AppColors._();
+/// Immutable BRD palette tokens (BRD §2.3–2.4). No global mutable state:
+/// the active palette travels through [ThemeData] as a [ThemeExtension].
+@immutable
+class AppPalette extends ThemeExtension<AppPalette> {
+  final Color background;
+  final Color surface;
+  final Color surfaceAlt;
+  final Color softSurface;
+  final Color primary;
+  final Color heading;
+  final Color text;
+  final Color muted;
+  final Color onPrimary;
+  final Color border;
+  final Color danger;
+  final Color success;
+  const AppPalette({
+    required this.background,
+    required this.surface,
+    required this.surfaceAlt,
+    required this.softSurface,
+    required this.primary,
+    required this.heading,
+    required this.text,
+    required this.muted,
+    required this.onPrimary,
+    required this.border,
+    required this.danger,
+    required this.success,
+  });
 
-  static Color cream = Color(0xFFF7F0DF); // warm cream ground
-  static Color card = Color(0xFFFFFAF0);
-  static Color blue = Color(0xFF2E5A7B); // calm blue
-  static Color blueLight = Color(0xFF3E7196);
-  static Color blueSoft = Color(0xFFDCE8F0);
-  static Color beige = Color(0xFFE8DCC4); // warm beige
-  static Color sand = Color(0xFFF3EAD3); // highlighted card ground
-  static Color gold = Color(0xFFB98A2F); // warm gold
-  static Color brown = Color(0xFF6B4A2B); // warm brown
-  static Color ink = Color(0xFF2B2620);
-  static Color muted = Color(0xFF7A6F5E);
-  static Color onBlue = Color(0xFFEAF1F6);
-  static const danger = Colors.redAccent;
+  static const light = AppPalette(
+    background: Color(0xFFF7F5EF), // Warm Ivory
+    surface: Color(0xFFFFFFFF),
+    surfaceAlt: Color(0xFFE9E3D8), // Soft Beige
+    softSurface: Color(0xFFDCE5ED), // Pale Blue
+    primary: Color(0xFF7896B5), // Calm Blue
+    heading: Color(0xFF344B65), // Deep Slate Blue
+    text: Color(0xFF4A4A48), // Warm Charcoal
+    muted: Color(0xFF6B6B66),
+    // Deep slate on Calm Blue keeps AA contrast for button labels
+    // (white on #7896B5 is ~3.1:1); documented adjustment per BRD §2.5.
+    onPrimary: Color(0xFF1E2E40),
+    border: Color(0xFFD8D2C4),
+    danger: Color(0xFFB3261E),
+    success: Color(0xFF2E6B4F),
+  );
 
-  /// Swap the whole palette (light / sepia / dark) in one place.
-  static void apply(String theme) {
-    final dark = theme == 'dark';
-    final sepia = theme == 'sepia';
-    cream = dark
-        ? AppColorsDark.cream
-        : sepia
-        ? AppColorsSepia.cream
-        : const Color(0xFFF7F0DF);
-    card = dark
-        ? AppColorsDark.card
-        : sepia
-        ? AppColorsSepia.card
-        : const Color(0xFFFFFAF0);
-    blue = dark
-        ? AppColorsDark.blue
-        : sepia
-        ? AppColorsSepia.blue
-        : const Color(0xFF2E5A7B);
-    blueLight = dark
-        ? AppColorsDark.blueLight
-        : sepia
-        ? AppColorsSepia.blueLight
-        : const Color(0xFF3E7196);
-    blueSoft = dark
-        ? AppColorsDark.blueSoft
-        : sepia
-        ? AppColorsSepia.blueSoft
-        : const Color(0xFFDCE8F0);
-    beige = dark
-        ? AppColorsDark.beige
-        : sepia
-        ? AppColorsSepia.beige
-        : const Color(0xFFE8DCC4);
-    sand = dark
-        ? AppColorsDark.sand
-        : sepia
-        ? AppColorsSepia.sand
-        : const Color(0xFFF3EAD3);
-    gold = dark
-        ? AppColorsDark.gold
-        : sepia
-        ? AppColorsSepia.gold
-        : const Color(0xFFB98A2F);
-    brown = dark
-        ? AppColorsDark.brown
-        : sepia
-        ? AppColorsSepia.brown
-        : const Color(0xFF6B4A2B);
-    ink = dark
-        ? AppColorsDark.ink
-        : sepia
-        ? AppColorsSepia.ink
-        : const Color(0xFF2B2620);
-    muted = dark
-        ? AppColorsDark.muted
-        : sepia
-        ? AppColorsSepia.muted
-        : const Color(0xFF7A6F5E);
-    onBlue = dark
-        ? AppColorsDark.onBlue
-        : sepia
-        ? AppColorsSepia.onBlue
-        : const Color(0xFFEAF1F6);
+  static const dark = AppPalette(
+    background: Color(0xFF202B36), // Dark Blue Gray
+    surface: Color(0xFF2B3948), // Deep Blue Gray
+    surfaceAlt: Color(0xFF2B3948),
+    softSurface: Color(0xFF34465A),
+    primary: Color(0xFF9BB6D2), // Light Calm Blue
+    heading: Color(0xFFF1EEE7), // Light Ivory
+    text: Color(0xFFF1EEE7),
+    muted: Color(0xFFB5C0CB), // Muted Blue Gray
+    onPrimary: Color(0xFF16222E),
+    border: Color(0xFF41556B),
+    danger: Color(0xFFF2B8B5),
+    success: Color(0xFF9FD3B4),
+  );
+
+  /// Limited coordinated accent palette (BRD §9.2); Calm Blue default.
+  static const accents = <String, Color>{
+    'calmBlue': Color(0xFF7896B5),
+    'sage': Color(0xFF8FA58B),
+    'lavender': Color(0xFFA79BC0),
+    'sand': Color(0xFFC2A878),
+    'slate': Color(0xFF5B7A99),
+  };
+  static const accentsDark = <String, Color>{
+    'calmBlue': Color(0xFF9BB6D2),
+    'sage': Color(0xFFB3C7AE),
+    'lavender': Color(0xFFC4BADB),
+    'sand': Color(0xFFDCC49A),
+    'slate': Color(0xFF93B2CC),
+  };
+
+  AppPalette withAccent(String name, bool isDark) {
+    final c = (isDark ? accentsDark : accents)[name];
+    return c == null ? this : copyWith(primary: c);
+  }
+
+  @override
+  AppPalette copyWith({
+    Color? background,
+    Color? surface,
+    Color? surfaceAlt,
+    Color? softSurface,
+    Color? primary,
+    Color? heading,
+    Color? text,
+    Color? muted,
+    Color? onPrimary,
+    Color? border,
+    Color? danger,
+    Color? success,
+  }) => AppPalette(
+    background: background ?? this.background,
+    surface: surface ?? this.surface,
+    surfaceAlt: surfaceAlt ?? this.surfaceAlt,
+    softSurface: softSurface ?? this.softSurface,
+    primary: primary ?? this.primary,
+    heading: heading ?? this.heading,
+    text: text ?? this.text,
+    muted: muted ?? this.muted,
+    onPrimary: onPrimary ?? this.onPrimary,
+    border: border ?? this.border,
+    danger: danger ?? this.danger,
+    success: success ?? this.success,
+  );
+
+  @override
+  AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
+    if (other is! AppPalette) return this;
+    Color f(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppPalette(
+      background: f(background, other.background),
+      surface: f(surface, other.surface),
+      surfaceAlt: f(surfaceAlt, other.surfaceAlt),
+      softSurface: f(softSurface, other.softSurface),
+      primary: f(primary, other.primary),
+      heading: f(heading, other.heading),
+      text: f(text, other.text),
+      muted: f(muted, other.muted),
+      onPrimary: f(onPrimary, other.onPrimary),
+      border: f(border, other.border),
+      danger: f(danger, other.danger),
+      success: f(success, other.success),
+    );
   }
 }
 
-/// Night palette — same identity, deep blue-brown ground.
-class AppColorsDark {
-  AppColorsDark._();
-  static Color cream = Color(0xFF171410);
-  static Color card = Color(0xFF221D17);
-  static Color blue = Color(0xFF7FA8C4);
-  static Color blueLight = Color(0xFF5B87A6);
-  static Color blueSoft = Color(0xFF2A3742);
-  static Color beige = Color(0xFF3A3126);
-  static Color sand = Color(0xFF2C251C);
-  static Color gold = Color(0xFFD9B36A);
-  static Color brown = Color(0xFFE3D3B8);
-  static Color ink = Color(0xFFF0E8D8);
-  static Color muted = Color(0xFFB3A68F);
-  static Color onBlue = Color(0xFF10181F);
+/// Named BRD tokens (immutable constants only).
+class AppColors {
+  AppColors._();
+  static const warmIvory = Color(0xFFF7F5EF);
+  static const calmBlue = Color(0xFF7896B5);
+  static const deepSlateBlue = Color(0xFF344B65);
+  static const softBeige = Color(0xFFE9E3D8);
+  static const paleBlue = Color(0xFFDCE5ED);
+  static const warmCharcoal = Color(0xFF4A4A48);
+  static const darkBlueGray = Color(0xFF202B36);
+  static const deepBlueGray = Color(0xFF2B3948);
+  static const lightIvory = Color(0xFFF1EEE7);
+  static const mutedBlueGray = Color(0xFFB5C0CB);
+  static const lightCalmBlue = Color(0xFF9BB6D2);
 }
 
-/// Warm paper / sepia palette.
-class AppColorsSepia {
-  AppColorsSepia._();
-  static Color cream = Color(0xFFF1E3C8);
-  static Color card = Color(0xFFF8EED6);
-  static Color blue = Color(0xFF6B4A2B);
-  static Color blueLight = Color(0xFF8A653D);
-  static Color blueSoft = Color(0xFFE7D7B8);
-  static Color beige = Color(0xFFE2CFA6);
-  static Color sand = Color(0xFFEDDCBB);
-  static Color gold = Color(0xFF9A741F);
-  static Color brown = Color(0xFF54381E);
-  static Color ink = Color(0xFF332619);
-  static Color muted = Color(0xFF7D6A50);
-  static Color onBlue = Color(0xFFF8EED6);
+extension PaletteX on BuildContext {
+  AppPalette get palette =>
+      Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
 }

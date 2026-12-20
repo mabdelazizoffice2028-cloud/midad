@@ -12,194 +12,171 @@ import '../../data/repositories/midad_store.dart';
 class ReadingScreen extends StatelessWidget {
   final MidadStore store;
   const ReadingScreen({super.key, required this.store});
-
   @override
   Widget build(BuildContext context) {
-    final weekAgo = DateTime.now().subtract(Duration(days: 7));
-    final weekMinutes = store.sessions
-        .where((s) => s.date.isAfter(weekAgo))
-        .fold(0, (sum, s) => sum + s.minutes);
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => SessionFormPage(store: store)),
-        ),
-        icon: Icon(Icons.add),
-        label: Text(AppStrings.newSession),
-      ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 90),
-        children: [
-          Row(
+      appBar: AppBar(title: Text(AppStrings.readingLogSection)),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final stats = store.deskStats;
+          final week = store.lastDaysMinutes(7);
+          final maxWeek = week.fold(0, (a, b) => a > b ? a : b);
+          return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              Expanded(
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(Icons.timer_outlined, color: AppColors.gold),
-                    title: Text(AppStrings.minutesCount(store.totalMinutes)),
-                    subtitle: Text(AppStrings.totalReading),
-                  ),
-                ),
+              const PageHeader(
+                title: AppStrings.journeyTitle,
+                description: AppStrings.journeyNote,
               ),
-              Expanded(
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.calendar_view_week,
-                      color: AppColors.gold,
-                    ),
-                    title: Text(AppStrings.minutesCount(weekMinutes)),
-                    subtitle: Text(AppStrings.last7Days),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(Icons.menu_book, color: AppColors.gold),
-                    title: Text(AppStrings.pagesCount(store.totalPagesRead)),
-                    subtitle: Text(AppStrings.pagesReadLabel),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        AppStrings.last7Days,
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Chip(
-                        avatar: Icon(
-                          Icons.local_fire_department_outlined,
-                          size: 16,
-                        ),
-                        label: Text(
-                          '${AppStrings.streakLabel}: ${AppStrings.streakValue(store.readingStreak)}',
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child: StatisticCard(
+                      value: '${stats.finished}',
+                      label: AppStrings.statFinished,
+                      icon: Icons.check_circle_outline,
+                    ),
                   ),
-                  SizedBox(height: 12),
-                  Builder(
-                    builder: (context) {
-                      final days = store.lastDaysMinutes(7);
-                      final max = days.fold(1, (a, b) => a > b ? a : b);
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (final m in days)
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 3),
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      height: 8 + 56 * (m / max),
-                                      decoration: BoxDecoration(
-                                        color: m == 0
-                                            ? AppColors.beige
-                                            : AppColors.gold,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                    ),
-                                    SizedBox(height: 4),
-                                    Text(
-                                      '$m',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatisticCard(
+                      value: '${stats.pages}',
+                      label: AppStrings.statPages,
+                      icon: Icons.menu_book_outlined,
+                    ),
                   ),
-                  SizedBox(height: 10),
-                  Text(
-                    '${AppStrings.monthMinutes}: ${store.minutesInMonth(DateTime.now())} · ${AppStrings.todayGoal}: ${store.minutesOn(DateTime.now())}/${store.prefs.dailyGoalMinutes}',
-                    style: TextStyle(color: AppColors.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatisticCard(
+                      value: AppStrings.minutesShort(stats.minutes),
+                      label: AppStrings.statTime,
+                      icon: Icons.schedule_outlined,
+                    ),
                   ),
                 ],
               ),
-            ),
-          ),
-          sectionTitle(AppStrings.mySessions, icon: Icons.history_edu),
-          if (store.sessions.isEmpty)
-            emptyState(AppStrings.sessionsEmpty, Icons.auto_stories_outlined)
-          else
-            ...store.sessions.map(
-              (s) => Card(
-                child: ListTile(
-                  leading: Icon(Icons.auto_stories, color: AppColors.blue),
-                  title: Text(s.bookTitle),
-                  subtitle: Text(
-                    AppStrings.sessionLine(
-                          fmtDate(s.date),
-                          s.minutes,
-                          s.pagesRead,
-                        ) +
-                        (s.note.isEmpty ? '' : '\n${s.note}'),
-                  ),
-                  isThreeLine: s.note.isNotEmpty,
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (v) async {
-                      if (v == 'edit') {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                SessionFormPage(store: store, session: s),
-                          ),
-                        );
-                      } else if (v == 'delete' &&
-                          await confirmDelete(
-                            context,
-                            AppStrings.thisSession,
-                          )) {
-                        store.deleteSession(s.id);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(AppStrings.deleted),
-                              action: SnackBarAction(
-                                label: AppStrings.undo,
-                                onPressed: store.undoDeleteSession,
+              const SizedBox(height: 12),
+              DashboardCard(
+                title: AppStrings.last7Days,
+                icon: Icons.bar_chart_outlined,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final m in week)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Container(
+                              height: maxWeek == 0 ? 4 : 8 + 64 * (m / maxWeek),
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: context.palette.primary,
+                                borderRadius: BorderRadius.circular(6),
                               ),
                             ),
-                          );
-                        }
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text(AppStrings.edit),
+                            Text(
+                              '$m',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.palette.muted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(AppStrings.delete),
-                      ),
-                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  StatusChip(
+                    label:
+                        '${AppStrings.streakLabel}: ${AppStrings.streakValue(store.readingStreak)}',
+                  ),
+                  StatusChip(
+                    label:
+                        '${AppStrings.monthMinutes}: ${store.minutesInMonth(DateTime.now())}',
+                  ),
+                  StatusChip(
+                    label:
+                        '${AppStrings.finishedThisYearLabel}: ${store.finishedThisYear}',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: MidadPrimaryButton(
+                  label: AppStrings.newSessionTitle,
+                  icon: Icons.add,
+                  height: 52,
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SessionFormPage(store: store),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+              const SectionHeader(
+                title: AppStrings.mySessions,
+                icon: Icons.history_edu_outlined,
+              ),
+              if (store.sessions.isEmpty)
+                EmptyState(message: AppStrings.sessionsEmpty)
+              else
+                for (final s in store.sessions)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: BaseCard(
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(s.bookTitle),
+                        subtitle: Text(
+                          '${AppStrings.sessionLine(fmtDate(s.date), s.minutes, s.pagesRead)}${s.note.isEmpty ? '' : '\n${s.note}'}',
+                        ),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (v) {
+                            if (v == 'edit') {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => SessionFormPage(
+                                    store: store,
+                                    existing: s,
+                                  ),
+                                ),
+                              );
+                            } else {
+                              store.deleteSession(s.id);
+                              midadSnack(
+                                context,
+                                AppStrings.deleted,
+                                onUndo: store.undoDeleteSession,
+                              );
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text(AppStrings.edit),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(AppStrings.delete),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -207,219 +184,311 @@ class ReadingScreen extends StatelessWidget {
 
 class SessionFormPage extends StatefulWidget {
   final MidadStore store;
-  final Book? initialBook;
-  final ReadingSession? session;
+  final Book? book;
+  final ReadingSession? existing;
   const SessionFormPage({
     super.key,
     required this.store,
-    this.initialBook,
-    this.session,
+    this.book,
+    this.existing,
   });
   @override
   State<SessionFormPage> createState() => _SessionFormState();
 }
 
 class _SessionFormState extends State<SessionFormPage> {
-  late String? bookId = widget.session?.bookId ?? widget.initialBook?.id;
-  late final freeTitle = TextEditingController(
-    text: widget.session?.bookId == null ? widget.session?.bookTitle ?? '' : '',
+  late String? bookId = widget.existing?.bookId ?? widget.book?.id;
+  late final title = TextEditingController(
+    text: widget.existing?.bookTitle ?? widget.book?.title ?? '',
   );
   late final minutes = TextEditingController(
-    text: '${widget.session?.minutes ?? 30}',
+    text: (widget.existing?.minutes ?? 0) == 0
+        ? ''
+        : '${widget.existing!.minutes}',
   );
-  late final pagesRead = TextEditingController(
-    text: '${widget.session?.pagesRead ?? 10}',
+  late final pages = TextEditingController(
+    text: (widget.existing?.pagesRead ?? 0) == 0
+        ? ''
+        : '${widget.existing!.pagesRead}',
   );
-  late final note = TextEditingController(text: widget.session?.note ?? '');
-  late DateTime date = widget.session?.date ?? DateTime.now();
-  Timer? _timer;
-  int _elapsedSeconds = 0;
-  bool _running = false;
+  late final note = TextEditingController(text: widget.existing?.note ?? '');
+  late DateTime date = widget.existing?.date ?? DateTime.now();
 
-  void _toggleTimer() {
-    if (_running) {
-      _timer?.cancel();
-      setState(() => _running = false);
+  void _save() {
+    final book = widget.store.bookById(bookId);
+    final t = book?.title ?? title.text.trim();
+    if (t.isEmpty) {
+      midadSnack(context, AppStrings.chooseOrTypeBook);
+      return;
+    }
+    final session = ReadingSession(
+      id: widget.existing?.id,
+      bookId: bookId,
+      bookTitle: t,
+      date: date,
+      minutes: parseArabicInt(minutes.text) ?? 0,
+      pagesRead: parseArabicInt(pages.text) ?? 0,
+      startPage: book?.currentPage,
+      note: note.text.trim(),
+    );
+    if (widget.existing == null) {
+      widget.store.addSession(session);
     } else {
-      _timer = Timer.periodic(Duration(seconds: 1), (_) {
-        setState(() => _elapsedSeconds++);
-      });
-      setState(() => _running = true);
+      widget.store.updateSession(session);
     }
-  }
-
-  String get _elapsedLabel {
-    final m = _elapsedSeconds ~/ 60;
-    final sec = (_elapsedSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$sec';
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    for (final c in [freeTitle, minutes, pagesRead, note]) {
-      c.dispose();
-    }
-    super.dispose();
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final books = widget.store.books;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.session == null
+          widget.existing == null
               ? AppStrings.newSessionTitle
               : AppStrings.editSession,
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            color: AppColors.sand,
-            child: ListTile(
-              leading: Icon(Icons.timer_outlined, color: AppColors.brown),
-              title: Text(
-                '${AppStrings.readingTimer} · $_elapsedLabel',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              subtitle: Text(
-                _running ? AppStrings.pauseTimer : AppStrings.startTimer,
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      _running ? Icons.pause_circle : Icons.play_circle,
-                    ),
-                    color: AppColors.blue,
-                    onPressed: _toggleTimer,
-                  ),
-                  TextButton(
-                    onPressed: _elapsedSeconds == 0
-                        ? null
-                        : () => setState(
-                            () => minutes.text =
-                                '${(_elapsedSeconds / 60).ceil()}',
-                          ),
-                    child: Text(AppStrings.useTimerMinutes),
-                  ),
-                ],
-              ),
+          DropdownButtonFormField<String?>(
+            initialValue: bookId,
+            decoration: InputDecoration(
+              labelText: AppStrings.bookFromLibraryField,
             ),
+            items: [
+              DropdownMenuItem(value: null, child: Text(AppStrings.otherBook)),
+              for (final b in widget.store.books)
+                DropdownMenuItem(value: b.id, child: Text(b.title)),
+            ],
+            onChanged: (v) => setState(() => bookId = v),
           ),
-          SizedBox(height: 12),
-          if (books.isNotEmpty) ...[
-            DropdownButtonFormField<String?>(
-              initialValue: bookId,
-              decoration: fieldDec(AppStrings.bookFromLibraryField),
-              items: [
-                DropdownMenuItem(
-                  value: null,
-                  child: Text(AppStrings.otherBook),
-                ),
-                ...books.map(
-                  (b) => DropdownMenuItem(value: b.id, child: Text(b.title)),
-                ),
-              ],
-              onChanged: (v) => setState(() => bookId = v),
-            ),
-            SizedBox(height: 12),
-          ],
-          if (bookId == null) ...[
-            TextField(
-              controller: freeTitle,
-              decoration: fieldDec(AppStrings.readTitleField),
-            ),
-            SizedBox(height: 12),
-          ],
+          const SizedBox(height: 12),
+          if (bookId == null)
+            MidadTextField(label: AppStrings.readTitleField, controller: title),
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: MidadTextField(
+                  label: AppStrings.minutesField,
                   controller: minutes,
                   keyboardType: TextInputType.number,
-                  decoration: fieldDec(AppStrings.minutesField),
                 ),
               ),
-              SizedBox(width: 12),
+              const SizedBox(width: 12),
               Expanded(
-                child: TextField(
-                  controller: pagesRead,
+                child: MidadTextField(
+                  label: AppStrings.pagesReadField,
+                  controller: pages,
                   keyboardType: TextInputType.number,
-                  decoration: fieldDec(AppStrings.pagesReadField),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 12),
           ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            tileColor: AppColors.card,
-            leading: Icon(Icons.calendar_today, color: AppColors.gold),
             title: Text(AppStrings.dateLabel(fmtDate(date))),
-            trailing: Icon(Icons.edit_calendar_outlined),
+            trailing: const Icon(Icons.calendar_month_outlined),
             onTap: () async {
-              final picked = await showDatePicker(
+              final d = await showDatePicker(
                 context: context,
                 initialDate: date,
-                firstDate: DateTime(2000),
+                firstDate: DateTime(2020),
                 lastDate: DateTime.now(),
               );
-              if (picked != null) setState(() => date = picked);
+              if (d != null) setState(() => date = d);
             },
           ),
-          SizedBox(height: 12),
-          TextField(
+          MidadTextField(
+            label: AppStrings.noteField,
             controller: note,
-            maxLines: 2,
-            decoration: fieldDec(
-              AppStrings.noteField,
-              hint: AppStrings.sessionNoteHint,
-            ),
+            hint: AppStrings.sessionNoteHint,
+            maxLines: 3,
           ),
-          if (bookId != null)
-            Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text(
-                AppStrings.sessionAdvancesBook,
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
+          Text(
+            AppStrings.sessionAdvancesBook,
+            style: TextStyle(color: context.palette.muted),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: MidadPrimaryButton(
+              label: AppStrings.saveSession,
+              height: 52,
+              onPressed: _save,
             ),
-          SizedBox(height: 24),
-          FilledButton.icon(
-            icon: Icon(Icons.save_outlined),
-            label: Text(AppStrings.saveSession),
-            onPressed: () {
-              final book = widget.store.bookById(bookId);
-              final title = book?.title ?? freeTitle.text.trim();
-              if (title.isEmpty) {
-                snack(context, AppStrings.chooseOrTypeBook);
-                return;
-              }
-              final session = ReadingSession(
-                id: widget.session?.id,
-                bookId: bookId,
-                bookTitle: title,
-                date: date,
-                minutes: parseArabicInt(minutes.text) ?? 0,
-                pagesRead: parseArabicInt(pagesRead.text) ?? 0,
-                note: note.text.trim(),
-              );
-              if (widget.session == null) {
-                widget.store.addSession(session);
-              } else {
-                widget.store.updateSession(session);
-              }
-              Navigator.pop(context);
-            },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Live session with pause/resume (BRD §5.9). Progress is preserved if the
+/// app backgrounds because the session is only written on finish with the
+/// actual elapsed active time — never fabricated.
+class SessionRunnerPage extends StatefulWidget {
+  final MidadStore store;
+  final Book book;
+  const SessionRunnerPage({super.key, required this.store, required this.book});
+  @override
+  State<SessionRunnerPage> createState() => _RunnerState();
+}
+
+class _RunnerState extends State<SessionRunnerPage>
+    with WidgetsBindingObserver {
+  Timer? timer;
+  int seconds = 0;
+  bool running = true;
+  late final startAt = DateTime.now();
+  late final startPage = widget.book.currentPage;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startTimer();
+  }
+
+  void _startTimer() {
+    timer?.cancel();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (running && mounted) setState(() => seconds++);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && running) {
+      setState(() => running = false); // auto-pause, keep elapsed time
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  String get clock {
+    final m = (seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  Future<void> _finish() async {
+    timer?.cancel();
+    final pagesCtl = TextEditingController();
+    final noteCtl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(AppStrings.finishSession),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: pagesCtl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: AppStrings.pagesReadField),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtl,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: AppStrings.noteField),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(AppStrings.saveSession),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      final pagesRead = parseArabicInt(pagesCtl.text) ?? 0;
+      widget.store.addSession(
+        ReadingSession(
+          bookId: widget.book.id,
+          bookTitle: widget.book.title,
+          date: DateTime.now(),
+          startAt: startAt,
+          endAt: DateTime.now(),
+          minutes: (seconds / 60).ceil(),
+          pagesRead: pagesRead,
+          startPage: startPage,
+          endPage: startPage + pagesRead,
+          note: noteCtl.text.trim(),
+        ),
+      );
+      Navigator.pop(context);
+    } else {
+      _startTimer();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.book.title)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.auto_stories_outlined, size: 56, color: p.primary),
+              const SizedBox(height: 16),
+              Text(
+                running ? AppStrings.sessionRunning : AppStrings.sessionPaused,
+                style: TextStyle(color: p.muted, fontSize: 18),
+              ),
+              Semantics(
+                label: clock,
+                child: Text(
+                  clock,
+                  style: TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.bold,
+                    color: p.heading,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  MidadSecondaryButton(
+                    label: running
+                        ? AppStrings.pauseTimer
+                        : AppStrings.resumeTimer,
+                    icon: running
+                        ? Icons.pause_outlined
+                        : Icons.play_arrow_outlined,
+                    height: 52,
+                    onPressed: () => setState(() => running = !running),
+                  ),
+                  const SizedBox(width: 12),
+                  MidadPrimaryButton(
+                    label: AppStrings.finishSession,
+                    icon: Icons.check_outlined,
+                    height: 52,
+                    onPressed: _finish,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

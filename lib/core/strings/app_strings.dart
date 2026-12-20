@@ -20,7 +20,7 @@ class AppStrings {
   static const writingNotebook = 'دفتر الكتابة';
   static const worldLiterature = 'الأدب العالمي';
   static const sunnahBooks = 'كتب أهل السنة';
-  static const salon = 'الصالون';
+  static const salon = 'صالون الكتاب';
   static const settings = 'الإعدادات';
 
   // ---- Common actions ----
@@ -39,6 +39,13 @@ class AppStrings {
 
   // ---- Book status ----
   static const statusOwned = 'عندي';
+  static const ownershipBorrowed = 'مستعار';
+  static const ownershipOther = 'أخرى';
+  static const readingNotStarted = 'لم أبدأ';
+  static const readingNow = 'أقرأ الآن';
+  static const readingFinished = 'مكتملة';
+  static const ownershipField = 'الملكية';
+  static const readingStatusField = 'حالة القراءة';
   static const statusWishlist = 'أتمنى اقتناءه';
   static const statusReading = 'أقرأه الآن';
   static const statusFinished = 'أنهيته';
@@ -346,4 +353,225 @@ class AppStrings {
     int writings,
   ) =>
       'هذه النسخة فيها: $books كتاب، $sessions جلسة، $quotes اقتباس، $writings نص. ستستبدل البيانات الحالية.';
+
+  // ---- BRD additions ----
+  static const desk = 'على طاولتي';
+  static const writingDesk = 'دفتر الكتابة';
+  static const searchAction = 'بحث';
+  static const settingsAction = 'الإعدادات';
+  static const goodMorning = 'صباح الخير';
+  static const goodAfternoon = 'طاب يومك';
+  static const goodEvening = 'مساء الخير';
+  static const goodNight = 'ليلة هادئة';
+  static const literaryLine = 'رحلة جديدة مع الكتب والكلمات';
+  static const currentlyReading = 'أنت تقرأ الآن';
+  static const quoteOfDay = 'اقتباس اليوم';
+  static const browseQuotes = 'تصفّح اقتباساتي';
+  static const noQuotesForDay =
+      'لا اقتباسات محفوظة بعد؛ أول اقتباس تحفظه سيظهر هنا.';
+  static const statFinished = 'كتب مكتملة';
+  static const statPages = 'صفحة مقروءة';
+  static const statTime = 'وقت القراءة';
+  static const quickIdea = 'فكرة عابرة';
+  static const quickIdeaHint = 'اكتب الفكرة قبل أن تطير…';
+  static const ideaSaved = 'حُفظت الفكرة';
+  static const recentWriting = 'أحدث كتاباتي';
+  static const continueWriting = 'متابعة الكتابة';
+  static const nextReadingPlan = 'خطة القراءة القادمة';
+  static const addPlan = 'أضف خطة قراءة';
+  static const editPlan = 'تعديل الخطة';
+  static const planBook = 'الكتاب';
+  static const planPageTarget = 'هدف الصفحات (اختياري)';
+  static const planWhen = 'الموعد (اختياري)';
+  static const noPlan = 'لا خطة بعد، ولا ضغط؛ أضف واحدة متى شئت.';
+  static const viewAll = 'الكل';
+  static const viewReading = 'أقرأ الآن';
+  static const viewFinished = 'مكتملة';
+  static const viewNotStarted = 'لم أبدأ';
+  static const viewWishlist = 'قائمة الأمنيات';
+  static const sortDateAdded = 'تاريخ الإضافة';
+  static const sortLastActivity = 'آخر نشاط';
+  static const filterCategory = 'التصنيف';
+  static const filterTag = 'الوسم';
+  static const clearFilters = 'مسح المرشحات';
+  static const tagsField = 'الوسوم (افصل بفاصلة)';
+  static const acquisitionDate = 'تاريخ الاقتناء';
+  static const coverField = 'لون الغلاف';
+  static const formatOther = 'أخرى';
+  static const duplicateWarning =
+      'يوجد كتاب بنفس العنوان والمؤلف؛ يمكنك الحفظ إن كانت طبعة أو نسخة مختلفة.';
+  static const saveAnyway = 'احفظ على أي حال';
+  static const currentPageExceeds = 'الصفحة الحالية أكبر من عدد الصفحات.';
+  static const personalNotes = 'ملاحظاتي الشخصية';
+  static const savedQuotes = 'الاقتباسات المحفوظة';
+  static const addNote = 'ملاحظة جديدة';
+  static const editNote = 'تعديل الملاحظة';
+  static const noteTextField = 'نص الملاحظة *';
+  static const noNotesYet = 'لا ملاحظات شخصية على هذا الكتاب بعد.';
+  static const finalImpression = 'انطباعي الأخير';
+  static const moreInfo = 'معلومات إضافية';
+  static const startSession = 'بدء جلسة قراءة';
+  static const finishSession = 'إنهاء الجلسة';
+  static const sessionRunning = 'الجلسة جارية';
+  static const sessionPaused = 'الجلسة متوقفة مؤقتًا';
+  static const updateProgress = 'تحديث التقدّم';
+  static const journeyTitle = 'رحلتي مع القراءة';
+  static const journeyNote = 'أرقام من سجلاتك الفعلية، دون نقاط أو منافسة.';
+  static const deleteBookTitle = 'حذف الكتاب؟';
+  static String deleteBookSummary(int q, int n, int s) =>
+      'مرتبط بهذا الكتاب: $q اقتباس، $n ملاحظة، $s جلسة قراءة.';
+  static const deleteBookOnly = 'احذف الكتاب فقط واحتفظ بالمرتبط';
+  static const deleteBookAndRelated = 'احذف الكتاب والمرتبط (للمحذوفات مؤقتًا)';
+  static const movedToTrash = 'نُقل إلى المحذوفات مؤقتًا';
+  static const recentlyDeleted = 'المحذوفات مؤقتًا';
+  static const trashEmpty = 'لا عناصر محذوفة مؤقتًا.';
+  static const trashNote = 'تُحفظ العناصر ٣٠ يومًا ثم تُحذف تلقائيًا.';
+  static const restoreItem = 'استعادة';
+  static const restoreAll = 'استعادة الكل';
+  static const deleteForever = 'حذف نهائي';
+  static const deleteForeverConfirm = 'سيُحذف نهائيًا ولا يمكن التراجع.';
+  static String daysLeftInTrash(int d) => 'يتبقى $d يوم';
+  static const newWriting = 'كتابة جديدة';
+  static const quickIdeas = 'أفكار عابرة';
+  static const editorSaving = 'جارٍ الحفظ…';
+  static const editorSaved = 'تم الحفظ';
+  static const editorSaveFailed = 'فشل الحفظ — نصك ما زال هنا، حاول مجددًا';
+  static const retrySave = 'إعادة الحفظ';
+  static const preview = 'معاينة';
+  static const editMode = 'تحرير';
+  static const fmtHeading = 'عنوان';
+  static const fmtBold = 'عريض';
+  static const fmtItalic = 'مائل';
+  static const fmtBullets = 'قائمة نقطية';
+  static const fmtNumbered = 'قائمة مرقمة';
+  static const convertIdea = 'حوّلها إلى كتابة';
+  static const linkIdea = 'اربطها بكتابة موجودة';
+  static const ideaKept = 'بقيت الفكرة الأصلية محفوظة كما هي.';
+  static const exportSelected = 'تصدير المحدد';
+  static const selectForExport = 'تحديد للتصدير';
+  static const sortModified = 'آخر تعديل';
+  static const sortCreated = 'تاريخ الإنشاء';
+  static const salonBookSessions = 'جلسات الكتب';
+  static const salonTopicSessions = 'جلسات الموضوعات';
+  static const salonReviews = 'مراجعات وتأملات';
+  static const newSessionSalon = 'جلسة جديدة';
+  static const sessionTypeBook = 'جلسة حول كتاب';
+  static const sessionTypeTopic = 'جلسة حول موضوع';
+  static const sessionTypeReview = 'مراجعة / تأمل';
+  static const salonQuestion = 'سؤال النقاش / المحور';
+  static const salonKeyIdeas = 'الأفكار الأساسية';
+  static const salonExternalBook = 'كتاب غير مسجل (عنوان حر)';
+  static const linkBooks = 'ربط كتب';
+  static const linkQuotes = 'ربط اقتباسات';
+  static const linkWritings = 'ربط كتابات';
+  static const linkedItems = 'المرتبط بهذه الجلسة';
+  static const salonPrivate = 'خاص — لا يُنشر شيء تلقائيًا';
+  static const searchTitle = 'البحث الشامل';
+  static const searchHint = 'ابحث في كتبك واقتباساتك وكتاباتك…';
+  static const filterAll = 'الكل';
+  static const filterBooks = 'كتب';
+  static const filterQuotes = 'اقتباسات';
+  static const filterWriting = 'كتابة';
+  static const filterIdeas = 'أفكار';
+  static const filterSalon = 'صالون';
+  static const filterNotes = 'ملاحظات';
+  static const searchEmptyHint = 'اكتب كلمة للبحث في كل مداد، على جهازك فقط.';
+  static const resultUnavailable = 'هذا العنصر لم يعد متاحًا.';
+  static const settingsAppearance = 'المظهر والتخصيص';
+  static const settingsData = 'إدارة البيانات';
+  static const settingsReadingWriting = 'تفضيلات القراءة والكتابة';
+  static const settingsPrivacy = 'الخصوصية والأمان';
+  static const settingsNotifications = 'الإشعارات والتذكيرات';
+  static const settingsAbout = 'حول مداد';
+  static const themeSystem = 'حسب النظام';
+  static const accentLabel = 'لون التمييز';
+  static const accentCalmBlue = 'أزرق هادئ';
+  static const accentSage = 'أخضر مريمي';
+  static const accentLavender = 'لافندر';
+  static const accentSand = 'رملي';
+  static const accentSlate = 'أزرق أردوازي';
+  static const generalTextSize = 'حجم خط الواجهة';
+  static const readingTextSize = 'حجم خط القراءة';
+  static const writingTextSize = 'حجم خط الكتابة';
+  static const soundsLabel = 'أصوات الواجهة الخفيفة';
+  static const soundsHint =
+      'نقرات هادئة عند التنقل والأزرار فقط، أبدًا أثناء القراءة أو الكتابة.';
+  static const hapticsLabel = 'الاهتزاز الخفيف';
+  static const reducedMotionLabel = 'تقليل الحركة';
+  static const cardPresentation = 'عرض الكتب الافتراضي';
+  static const autosaveIndicator = 'إظهار حالة الحفظ التلقائي';
+  static const encryptedBackup = 'نسخة احتياطية مشفرة بكلمة مرور';
+  static const backupPassword = 'كلمة مرور النسخة';
+  static const backupPasswordWarn =
+      'إن نسيت كلمة المرور فلن يمكن استعادة النسخة المشفرة.';
+  static const copyEncryptedBackup = 'نسخ النسخة المشفرة';
+  static const restoreEncrypted = 'استعادة نسخة مشفرة';
+  static const wrongPassword = 'كلمة المرور غير صحيحة أو النسخة تالفة.';
+  static const exportQuotesMd = 'تصدير الاقتباسات Markdown';
+  static const exportQuotesTxt = 'تصدير الاقتباسات TXT';
+  static const exportWritingMd = 'تصدير الكتابات Markdown';
+  static const exportWritingTxt = 'تصدير الكتابات TXT';
+  static const safetyBackupNote =
+      'قبل الاستعادة تُحفظ نسخة أمان من بياناتك الحالية، ويمكن التراجع إن فشلت الاستعادة.';
+  static const appLock = 'قفل التطبيق برقم سري';
+  static const setPin = 'تعيين الرقم السري';
+  static const changePin = 'تغيير الرقم السري';
+  static const removePin = 'إزالة القفل';
+  static const pinField = 'الرقم السري (٤ أرقام على الأقل)';
+  static const pinConfirm = 'تأكيد الرقم السري';
+  static const pinMismatch = 'الرقمان غير متطابقين.';
+  static const pinWrong = 'الرقم السري غير صحيح.';
+  static const enterPin = 'أدخل الرقم السري لفتح مداد';
+  static const autoLockLabel = 'القفل التلقائي بعد مغادرة التطبيق';
+  static const autoLockImmediate = 'فورًا';
+  static String autoLockMinutes(int m) => 'بعد $m دقيقة';
+  static const notificationsGlobal = 'تفعيل التذكيرات';
+  static const notifReading = 'تذكير القراءة';
+  static const notifWriting = 'تذكير الكتابة';
+  static const notifQuote = 'اقتباس اليوم';
+  static const notifData = 'تنبيهات البيانات والنسخ الاحتياطي';
+  static const notifTime = 'الوقت';
+  static const notifPause = 'إيقاف مؤقت لكل التذكيرات';
+  static const notifPrivateContent = 'إظهار محتوى خاص في الإشعار';
+  static const notifHint =
+      'التذكيرات اختيارية ومغلقة افتراضيًا، ولا تحمل محتوى خاصًا على شاشة القفل إلا إن فعّلت ذلك.';
+  static const notifReadingBody = 'وقت هادئ مع كتابك بانتظارك متى شئت.';
+  static const notifWritingBody = 'دفترك بانتظارك متى شئت.';
+  static const notifQuoteBody = 'اقتباس اليوم جاهز في مداد.';
+  static const notifDataBody = 'تذكير لطيف بأخذ نسخة احتياطية من مداد.';
+  static const onboardingWelcome = 'أهلًا بك في مِداد';
+  static const onboardingPhrase = 'كتب.. كتابات.. أفكار.. رحلة لا تنتهي';
+  static const onboardingOffline =
+      'يعمل مداد على جهازك دون إنترنت، وبياناتك لك وحدك.';
+  static const skip = 'تخطي';
+  static const next = 'التالي';
+  static const startUsing = 'ابدأ';
+  static const onboardingDesk =
+      'على طاولتي: كتابك الحالي واقتباس اليوم وأحدث كتاباتك في مكان واحد هادئ.';
+  static const onboardingLibrary =
+      'مكتبتي: كتبك التي عندك والتي تتمناها، وتقدّم قراءتك وجلساتها واقتباساتها وملاحظاتك.';
+  static const onboardingWriting =
+      'دفتر الكتابة: مساحة خاصة لكتابتك الطويلة وأفكارك العابرة، تُحفظ تلقائيًا.';
+  static const onboardingSalon =
+      'صالون الكتاب: جلسات حول الكتب والموضوعات ومراجعاتك وتأملاتك، خاصة بك دائمًا.';
+  static const initialPrefs = 'تفضيلات أولية (يمكن تغييرها لاحقًا)';
+  static const aboutCredits =
+      'الخط: أميري (Amiri) برخصة SIL Open Font License 1.1';
+  static const aboutPrivacy =
+      'كل بياناتك على هذا الجهاز فقط. لا إنترنت، لا حسابات، لا تتبع، ولا نشر تلقائي أبدًا.';
+  static const componentShowcase = 'معرض المكونات (للمطور)';
+  static const loading = 'جارٍ التحميل…';
+  static const errorRetry = 'حدث خطأ. حاول مجددًا.';
+  static const retry = 'إعادة المحاولة';
+  static const successDone = 'تم بنجاح';
+  static const catalogsTitle = 'فهارس للاكتشاف';
+  static const quotesSection = 'اقتباساتي';
+  static const readingLogSection = 'سجل القراءة ورحلتي';
+  static const addQuote = 'اقتباس جديد';
+  static const addBook = 'إضافة كتاب';
+  static const favorite = 'المفضلة';
+  static const unfavorite = 'إزالة من المفضلة';
+  static const openOriginal = 'فتح الأصل';
+  static String minutesShort(int m) =>
+      m < 60 ? '$m دقيقة' : '${m ~/ 60} ساعة و${m % 60} دقيقة';
 }

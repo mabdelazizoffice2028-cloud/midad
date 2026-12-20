@@ -1,64 +1,111 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_component_themes.dart';
+import 'app_typography.dart';
 
-/// Midad's visual theme, built solely from [AppColors].
-/// No colors or texts are defined in feature widgets.
+/// Independent Light / Dark ThemeData (BRD §2.8). Sepia removed (§18.1.1);
+/// a stored 'sepia' preference migrates to light in the data layer.
 class AppTheme {
   AppTheme._();
+  static const fontFamily = AppTypography.fontFamily;
 
-  static const fontFamily = 'NotoArabic';
-
-  static ThemeData build(String theme) => ThemeData(
-    brightness: theme == 'dark' ? Brightness.dark : Brightness.light,
-    useMaterial3: true,
-    fontFamily: fontFamily,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.blue,
-      primary: AppColors.blue,
-      secondary: AppColors.gold,
-      surface: AppColors.card,
-    ),
-    scaffoldBackgroundColor: AppColors.cream,
-    textTheme: TextTheme(
-      bodyMedium: TextStyle(color: AppColors.ink, height: 1.6),
-      bodyLarge: TextStyle(color: AppColors.ink, height: 1.7),
-      titleMedium: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.cream,
-      foregroundColor: AppColors.brown,
-      centerTitle: true,
-      elevation: 0,
-      titleTextStyle: TextStyle(
-        fontFamily: fontFamily,
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-        color: AppColors.brown,
-      ),
-    ),
-    cardTheme: CardThemeData(
-      color: AppColors.card,
-      elevation: 1,
-      margin: EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    ),
-    floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: AppColors.blue,
-      foregroundColor: Colors.white,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: AppColors.card,
-      indicatorColor: AppColors.beige,
-      labelTextStyle: WidgetStateProperty.all(
-        TextStyle(fontFamily: fontFamily, fontSize: 12),
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: AppColors.card,
-      selectedColor: AppColors.beige,
-      side: BorderSide(color: AppColors.beige),
-      labelStyle: TextStyle(fontFamily: fontFamily),
-    ),
+  static ThemeData light({
+    String accent = 'calmBlue',
+    double generalSize = 16,
+  }) => _build(
+    AppPalette.light.withAccent(accent, false),
+    Brightness.light,
+    generalSize,
   );
+  static ThemeData dark({
+    String accent = 'calmBlue',
+    double generalSize = 16,
+  }) => _build(
+    AppPalette.dark.withAccent(accent, true),
+    Brightness.dark,
+    generalSize,
+  );
+
+  static ThemeData _build(AppPalette p, Brightness b, double generalSize) {
+    return ThemeData(
+      brightness: b,
+      useMaterial3: true,
+      fontFamily: fontFamily,
+      extensions: [p],
+      colorScheme: ColorScheme(
+        brightness: b,
+        primary: p.primary,
+        onPrimary: p.onPrimary,
+        secondary: p.heading,
+        onSecondary: p.background,
+        error: p.danger,
+        onError: p.background,
+        surface: p.surface,
+        onSurface: p.text,
+      ),
+      scaffoldBackgroundColor: p.background,
+      textTheme: AppTypography.textTheme(p, generalSize),
+      appBarTheme: AppComponentThemes.appBar(p),
+      cardTheme: AppComponentThemes.card(p),
+      chipTheme: AppComponentThemes.chip(p),
+      inputDecorationTheme: AppComponentThemes.input(p),
+      navigationBarTheme: AppComponentThemes.navigation(p),
+      bottomSheetTheme: AppComponentThemes.sheet(p),
+      dialogTheme: AppComponentThemes.dialog(p),
+      filledButtonTheme: FilledButtonThemeData(
+        style: AppComponentThemes.primary(p),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: AppComponentThemes.secondary(p),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: p.heading,
+          minimumSize: const Size(0, AppComponentThemes.buttonSmall),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: AppTypography.primary,
+          ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: p.heading,
+          minimumSize: const Size(
+            AppComponentThemes.iconTarget,
+            AppComponentThemes.iconTarget,
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.primary,
+        foregroundColor: p.onPrimary,
+      ),
+      dividerTheme: DividerThemeData(color: p.border, thickness: 1),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: p.heading,
+        contentTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: p.background,
+          fontSize: 15,
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onPrimary : p.muted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.primary : p.surfaceAlt,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: p.primary,
+        thumbColor: p.primary,
+        inactiveTrackColor: p.softSurface,
+      ),
+    );
+  }
 }

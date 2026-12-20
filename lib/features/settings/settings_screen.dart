@@ -2,300 +2,695 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/notifications.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/repositories/midad_store.dart';
+import '../../data/security/backup_crypto.dart';
+import '../showcase/showcase_screen.dart';
 
+/// Exactly six settings groups (BRD §9.1).
 class SettingsScreen extends StatelessWidget {
   final MidadStore store;
   const SettingsScreen({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
-      children: [
-        Card(
-          color: AppColors.sand,
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Icon(Icons.auto_stories, size: 44, color: AppColors.brown),
-                SizedBox(height: 8),
-                Text(
-                  AppStrings.appName,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brown,
+    return Scaffold(
+      appBar: AppBar(title: Text(AppStrings.settings)),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final p = store.prefs;
+          return ListView(
+            key: const PageStorageKey('settings'),
+            padding: const EdgeInsets.all(16),
+            children: [
+              // 1. Appearance
+              _group(
+                context,
+                AppStrings.settingsAppearance,
+                Icons.palette_outlined,
+                [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (v, l) in [
+                        ('light', AppStrings.themeLight),
+                        ('dark', AppStrings.themeDark),
+                        ('system', AppStrings.themeSystem),
+                      ])
+                        FilterChipX(
+                          label: l,
+                          selected: p.theme == v,
+                          onTap: () => store.updatePrefs((pr) => pr.theme = v),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(AppStrings.accentLabel),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (v, l) in [
+                        ('calmBlue', AppStrings.accentCalmBlue),
+                        ('sage', AppStrings.accentSage),
+                        ('lavender', AppStrings.accentLavender),
+                        ('sand', AppStrings.accentSand),
+                        ('slate', AppStrings.accentSlate),
+                      ])
+                        FilterChipX(
+                          label: l,
+                          selected: p.accent == v,
+                          onTap: () => store.updatePrefs((pr) => pr.accent = v),
+                        ),
+                    ],
+                  ),
+                  _slider(
+                    context,
+                    AppStrings.generalTextSize,
+                    p.generalTextSize,
+                    13,
+                    22,
+                    (v) => store.updatePrefs((pr) => pr.generalTextSize = v),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.soundsLabel),
+                    subtitle: Text(AppStrings.soundsHint),
+                    value: p.sounds,
+                    onChanged: (v) => store.updatePrefs((pr) => pr.sounds = v),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.hapticsLabel),
+                    value: p.haptics,
+                    onChanged: (v) => store.updatePrefs((pr) => pr.haptics = v),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.reducedMotionLabel),
+                    value: p.reducedMotion,
+                    onChanged: (v) =>
+                        store.updatePrefs((pr) => pr.reducedMotion = v),
+                  ),
+                  ListTile(
+                    title: Text(AppStrings.cardPresentation),
+                    subtitle: Text(
+                      p.libraryGrid ? AppStrings.gridView : AppStrings.listView,
+                    ),
+                    trailing: Switch(
+                      value: p.libraryGrid,
+                      onChanged: (v) =>
+                          store.updatePrefs((pr) => pr.libraryGrid = v),
+                    ),
+                  ),
+                ],
+              ),
+              // 2. Data management
+              _group(context, AppStrings.settingsData, Icons.storage_outlined, [
+                _action(
+                  context,
+                  Icons.copy_outlined,
+                  AppStrings.copyBackup,
+                  AppStrings.copyBackupHint,
+                  () {
+                    Clipboard.setData(ClipboardData(text: store.exportJson()));
+                    midadSnack(context, AppStrings.backupCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.lock_outline,
+                  AppStrings.encryptedBackup,
+                  AppStrings.backupPasswordWarn,
+                  () => _encryptedBackup(context),
+                ),
+                _action(
+                  context,
+                  Icons.restore_outlined,
+                  AppStrings.restoreBackup,
+                  AppStrings.safetyBackupNote,
+                  () => _restore(context),
+                ),
+                _action(
+                  context,
+                  Icons.table_chart_outlined,
+                  AppStrings.exportCsv,
+                  '',
+                  () {
+                    Clipboard.setData(
+                      ClipboardData(text: store.exportBooksCsv()),
+                    );
+                    midadSnack(context, AppStrings.exportCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.format_quote_outlined,
+                  AppStrings.exportQuotesMd,
+                  '',
+                  () {
+                    Clipboard.setData(
+                      ClipboardData(text: store.exportQuotes(markdown: true)),
+                    );
+                    midadSnack(context, AppStrings.exportCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.format_quote_outlined,
+                  AppStrings.exportQuotesTxt,
+                  '',
+                  () {
+                    Clipboard.setData(
+                      ClipboardData(text: store.exportQuotes(markdown: false)),
+                    );
+                    midadSnack(context, AppStrings.exportCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.edit_note_outlined,
+                  AppStrings.exportWritingMd,
+                  '',
+                  () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: store.exportWritings(
+                          store.writings,
+                          markdown: true,
+                        ),
+                      ),
+                    );
+                    midadSnack(context, AppStrings.exportCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.edit_note_outlined,
+                  AppStrings.exportWritingTxt,
+                  '',
+                  () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: store.exportWritings(
+                          store.writings,
+                          markdown: false,
+                        ),
+                      ),
+                    );
+                    midadSnack(context, AppStrings.exportCopied);
+                  },
+                ),
+                _action(
+                  context,
+                  Icons.delete_outline,
+                  '${AppStrings.recentlyDeleted} (${store.deletedItems.length})',
+                  AppStrings.trashNote,
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RecentlyDeletedScreen(store: store),
+                    ),
                   ),
                 ),
-                Text(
-                  AppStrings.tagline,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.muted, height: 1.7),
+                _action(
+                  context,
+                  Icons.warning_amber_outlined,
+                  AppStrings.wipeAll,
+                  AppStrings.wipeAllHint,
+                  () async {
+                    final ok = await confirmDialog(
+                      context,
+                      title: AppStrings.wipeAllQuestion,
+                      body: AppStrings.wipeAllBody,
+                      confirmLabel: AppStrings.wipeAllConfirm,
+                    );
+                    if (ok) {
+                      await store.resetAll();
+                      if (context.mounted) {
+                        midadSnack(context, AppStrings.wipeDone);
+                      }
+                    }
+                  },
                 ),
-                SizedBox(height: 12),
-                Divider(),
+              ]),
+              // 3. Reading & writing preferences
+              _group(
+                context,
+                AppStrings.settingsReadingWriting,
+                Icons.auto_stories_outlined,
+                [
+                  _slider(
+                    context,
+                    AppStrings.readingTextSize,
+                    p.readingTextSize,
+                    16,
+                    28,
+                    (v) => store.updatePrefs((pr) => pr.readingTextSize = v),
+                  ),
+                  _slider(
+                    context,
+                    AppStrings.writingTextSize,
+                    p.writingTextSize,
+                    16,
+                    28,
+                    (v) => store.updatePrefs((pr) => pr.writingTextSize = v),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.autosaveIndicator),
+                    value: p.autosaveIndicator,
+                    onChanged: (v) =>
+                        store.updatePrefs((pr) => pr.autosaveIndicator = v),
+                  ),
+                  ListTile(
+                    title: Text(AppStrings.dailyGoalLabel),
+                    subtitle: Text('${p.dailyGoalMinutes}'),
+                    trailing: SizedBox(
+                      width: 140,
+                      child: Slider(
+                        value: p.dailyGoalMinutes.toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        label: '${p.dailyGoalMinutes}',
+                        onChanged: (v) => store.updatePrefs(
+                          (pr) => pr.dailyGoalMinutes = v.round(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(AppStrings.yearlyGoalLabel),
+                    subtitle: Text('${p.yearlyGoalBooks}'),
+                    trailing: SizedBox(
+                      width: 140,
+                      child: Slider(
+                        value: p.yearlyGoalBooks.toDouble(),
+                        min: 1,
+                        max: 100,
+                        divisions: 99,
+                        label: '${p.yearlyGoalBooks}',
+                        onChanged: (v) => store.updatePrefs(
+                          (pr) => pr.yearlyGoalBooks = v.round(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              // 4. Privacy & security
+              _group(
+                context,
+                AppStrings.settingsPrivacy,
+                Icons.shield_outlined,
+                [
+                  Text(
+                    AppStrings.privacyBody,
+                    style: TextStyle(color: context.palette.muted),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.appLock),
+                    value: p.lockEnabled,
+                    onChanged: (v) async {
+                      if (v) {
+                        await _setPin(context);
+                      } else {
+                        store.updatePrefs((pr) {
+                          pr.lockEnabled = false;
+                          pr.pinHash = '';
+                          pr.pinSalt = '';
+                        });
+                      }
+                    },
+                  ),
+                  if (p.lockEnabled) ...[
+                    _action(
+                      context,
+                      Icons.pin_outlined,
+                      AppStrings.changePin,
+                      '',
+                      () => _setPin(context),
+                    ),
+                    ListTile(
+                      title: Text(AppStrings.autoLockLabel),
+                      subtitle: Text(
+                        p.autoLockMinutes == 0
+                            ? AppStrings.autoLockImmediate
+                            : AppStrings.autoLockMinutes(p.autoLockMinutes),
+                      ),
+                      trailing: DropdownButton<int>(
+                        value: p.autoLockMinutes,
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(AppStrings.autoLockImmediate),
+                          ),
+                          for (final m in [1, 5, 15, 30])
+                            DropdownMenuItem(
+                              value: m,
+                              child: Text(AppStrings.autoLockMinutes(m)),
+                            ),
+                        ],
+                        onChanged: (v) => store.updatePrefs(
+                          (pr) => pr.autoLockMinutes = v ?? 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              // 5. Notifications
+              _group(
+                context,
+                AppStrings.settingsNotifications,
+                Icons.notifications_outlined,
+                [
+                  Text(
+                    AppStrings.notifHint,
+                    style: TextStyle(color: context.palette.muted),
+                  ),
+                  SwitchListTile(
+                    title: Text(AppStrings.notificationsGlobal),
+                    value: p.notificationsEnabled,
+                    onChanged: (v) async {
+                      if (v) await ReminderService.requestPermission();
+                      store.updatePrefs((pr) => pr.notificationsEnabled = v);
+                      await ReminderService.sync(store);
+                    },
+                  ),
+                  if (p.notificationsEnabled) ...[
+                    SwitchListTile(
+                      title: Text(AppStrings.notifPause),
+                      value: p.notifPaused,
+                      onChanged: (v) async {
+                        store.updatePrefs((pr) => pr.notifPaused = v);
+                        await ReminderService.sync(store);
+                      },
+                    ),
+                    for (final (label, value, set)
+                        in <(String, bool, void Function(bool))>[
+                          (
+                            AppStrings.notifReading,
+                            p.notifReading,
+                            (v) =>
+                                store.updatePrefs((pr) => pr.notifReading = v),
+                          ),
+                          (
+                            AppStrings.notifWriting,
+                            p.notifWriting,
+                            (v) =>
+                                store.updatePrefs((pr) => pr.notifWriting = v),
+                          ),
+                          (
+                            AppStrings.notifQuote,
+                            p.notifQuote,
+                            (v) => store.updatePrefs((pr) => pr.notifQuote = v),
+                          ),
+                          (
+                            AppStrings.notifData,
+                            p.notifData,
+                            (v) => store.updatePrefs((pr) => pr.notifData = v),
+                          ),
+                        ])
+                      SwitchListTile(
+                        title: Text(label),
+                        value: value,
+                        onChanged: (v) async {
+                          set(v);
+                          await ReminderService.sync(store);
+                        },
+                      ),
+                    ListTile(
+                      title: Text(AppStrings.notifTime),
+                      subtitle: Text(
+                        '${p.notifHour.toString().padLeft(2, '0')}:${p.notifMinute.toString().padLeft(2, '0')}',
+                      ),
+                      trailing: const Icon(Icons.schedule_outlined),
+                      onTap: () async {
+                        final t = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay(
+                            hour: p.notifHour,
+                            minute: p.notifMinute,
+                          ),
+                        );
+                        if (t != null) {
+                          store.updatePrefs((pr) {
+                            pr.notifHour = t.hour;
+                            pr.notifMinute = t.minute;
+                          });
+                          await ReminderService.sync(store);
+                        }
+                      },
+                    ),
+                    SwitchListTile(
+                      title: Text(AppStrings.notifPrivateContent),
+                      value: p.notifPrivateContent,
+                      onChanged: (v) async {
+                        store.updatePrefs((pr) => pr.notifPrivateContent = v);
+                        await ReminderService.sync(store);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+              // 6. About
+              _group(context, AppStrings.settingsAbout, Icons.info_outline, [
                 ListTile(
-                  leading: Icon(Icons.person_outline, color: AppColors.blue),
+                  title: Text(AppStrings.appName),
+                  subtitle: Text(
+                    '${AppStrings.versionLabel} ${AppConfig.version}',
+                  ),
+                ),
+                ListTile(
                   title: Text(AppStrings.libraryOwner),
                   subtitle: Text(AppConfig.ownerName),
                 ),
                 ListTile(
-                  leading: Icon(Icons.info_outline, color: AppColors.blue),
-                  title: Text(AppStrings.versionLabel),
-                  subtitle: Text(AppConfig.version),
-                ),
-                ListTile(
-                  leading: Icon(Icons.wifi_off, color: AppColors.blue),
-                  title: Text(AppStrings.privacyLabel),
-                  subtitle: Text(AppStrings.privacyBody),
-                ),
-              ],
-            ),
-          ),
-        ),
-        sectionTitle(AppStrings.libraryInNumbers, icon: Icons.bar_chart),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: Icon(Icons.library_books, color: AppColors.gold),
-                title: Text(AppStrings.booksLabel),
-                trailing: Text('${store.books.length}'),
-              ),
-              ListTile(
-                leading: Icon(Icons.history_edu, color: AppColors.gold),
-                title: Text(AppStrings.sessionsLabel),
-                trailing: Text('${store.sessions.length}'),
-              ),
-              ListTile(
-                leading: Icon(Icons.format_quote, color: AppColors.gold),
-                title: Text(AppStrings.quotes),
-                trailing: Text('${store.quotes.length}'),
-              ),
-              ListTile(
-                leading: Icon(Icons.edit_note, color: AppColors.gold),
-                title: Text(AppStrings.writingsLabel),
-                trailing: Text('${store.writings.length}'),
-              ),
-            ],
-          ),
-        ),
-        sectionTitle(AppStrings.appearance, icon: Icons.palette_outlined),
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (value, label) in [
-                      ('light', AppStrings.themeLight),
-                      ('sepia', AppStrings.themeSepia),
-                      ('dark', AppStrings.themeDark),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: store.prefs.theme == value,
-                        onSelected: (_) =>
-                            store.updatePrefs((p) => p.theme = value),
-                      ),
-                  ],
-                ),
-                SizedBox(height: 12),
-                Text(AppStrings.fontSizeLabel),
-                Slider(
-                  value: store.prefs.fontScale,
-                  min: 0.85,
-                  max: 1.4,
-                  divisions: 11,
-                  label: store.prefs.fontScale.toStringAsFixed(2),
-                  onChanged: (v) => store.updatePrefs((p) => p.fontScale = v),
-                ),
-              ],
-            ),
-          ),
-        ),
-        sectionTitle(AppStrings.goalsSection, icon: Icons.flag_outlined),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: Icon(Icons.timer_outlined, color: AppColors.gold),
-                title: Text(AppStrings.dailyGoalLabel),
-                trailing: DropdownButton<int>(
-                  value: store.prefs.dailyGoalMinutes,
-                  underline: SizedBox.shrink(),
-                  items: [
-                    for (final m in [10, 15, 20, 30, 45, 60, 90])
-                      DropdownMenuItem(value: m, child: Text('$m')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      store.updatePrefs((p) => p.dailyGoalMinutes = v);
-                    }
-                  },
-                ),
-              ),
-              ListTile(
-                leading: Icon(
-                  Icons.emoji_events_outlined,
-                  color: AppColors.gold,
-                ),
-                title: Text(AppStrings.yearlyGoalLabel),
-                trailing: DropdownButton<int>(
-                  value: store.prefs.yearlyGoalBooks,
-                  underline: SizedBox.shrink(),
-                  items: [
-                    for (final m in [6, 12, 18, 24, 36, 50])
-                      DropdownMenuItem(value: m, child: Text('$m')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      store.updatePrefs((p) => p.yearlyGoalBooks = v);
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        sectionTitle(AppStrings.exportSection, icon: Icons.ios_share_outlined),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: Icon(
-                  Icons.table_chart_outlined,
-                  color: AppColors.blue,
-                ),
-                title: Text(AppStrings.exportCsv),
-                onTap: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: store.exportBooksCsv()),
-                  );
-                  if (context.mounted) {
-                    snack(context, AppStrings.exportCopied);
-                  }
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.article_outlined, color: AppColors.blue),
-                title: Text(AppStrings.exportMarkdown),
-                onTap: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: store.exportMarkdown()),
-                  );
-                  if (context.mounted) {
-                    snack(context, AppStrings.exportCopied);
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-        sectionTitle(AppStrings.backupSection, icon: Icons.backup_outlined),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: Icon(Icons.copy_all_outlined, color: AppColors.blue),
-                title: Text(AppStrings.copyBackup),
-                subtitle: Text(AppStrings.copyBackupHint),
-                onTap: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: store.exportJson()),
-                  );
-                  if (context.mounted) snack(context, AppStrings.backupCopied);
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.visibility_outlined, color: AppColors.blue),
-                title: Text(AppStrings.viewBackup),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                    title: Text(AppStrings.backupSection),
-                    content: SingleChildScrollView(
-                      child: SelectableText(
-                        store.exportJson(),
-                        style: TextStyle(fontSize: 11),
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(c),
-                        child: Text(AppStrings.close),
-                      ),
-                    ],
+                  title: Text(AppStrings.libraryInNumbers),
+                  subtitle: Text(
+                    '${AppStrings.booksLabel}: ${store.books.length} · '
+                    '${AppStrings.sessionsLabel}: ${store.sessions.length} · '
+                    '${AppStrings.quotesLabel}: ${store.quotes.length} · '
+                    '${AppStrings.writingsLabel}: ${store.writings.length + store.ideas.length}',
                   ),
                 ),
-              ),
-              ListTile(
-                leading: Icon(Icons.restore_outlined, color: AppColors.blue),
-                title: Text(AppStrings.restoreBackup),
-                subtitle: Text(AppStrings.restoreBackupHint),
-                onTap: () => _importDialog(context),
-              ),
-            ],
-          ),
-        ),
-        sectionTitle(AppStrings.dangerZone, icon: Icons.warning_amber_outlined),
-        Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.delete_forever_outlined,
-              color: AppColors.danger,
-            ),
-            title: Text(AppStrings.wipeAll),
-            subtitle: Text(AppStrings.wipeAllHint),
-            onTap: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (c) => AlertDialog(
-                  title: Text(AppStrings.wipeAllQuestion),
-                  content: Text(AppStrings.wipeAllBody),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: Text(AppStrings.cancel),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: Text(AppStrings.wipeAllConfirm),
-                    ),
-                  ],
+                Text(
+                  AppStrings.aboutCredits,
+                  style: TextStyle(color: context.palette.muted),
                 ),
-              );
-              if (ok == true) {
-                await store.resetAll();
-                if (context.mounted) snack(context, AppStrings.wipeDone);
-              }
-            },
-          ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.aboutPrivacy,
+                  style: TextStyle(color: context.palette.muted),
+                ),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onLongPress: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ComponentShowcaseScreen(store: store),
+                    ),
+                  ),
+                  child: MidadSecondaryButton(
+                    label: AppStrings.componentShowcase,
+                    height: 36,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ComponentShowcaseScreen(store: store),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 24),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _group(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<Widget> children,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: DashboardCard(
+        title: title,
+        icon: icon,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    );
+  }
+
+  Widget _slider(
+    BuildContext context,
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$label: ${value.round()}'),
+        Slider(
+          value: value,
+          min: min,
+          max: max,
+          divisions: (max - min).round(),
+          label: '${value.round()}',
+          onChanged: onChanged,
         ),
       ],
     );
   }
 
-  Future<void> _importDialog(BuildContext context) async {
-    final controller = TextEditingController();
+  Widget _action(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: context.palette.primary),
+      title: Text(title),
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
+      minTileHeight: 48,
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _setPin(BuildContext context) async {
+    final pin = TextEditingController();
+    final confirm = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(AppStrings.setPin),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: pin,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: AppStrings.pinField),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirm,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: AppStrings.pinConfirm),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(AppStrings.save),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    if (pin.text.length < 4 || pin.text != confirm.text) {
+      midadSnack(context, AppStrings.pinMismatch);
+      return;
+    }
+    final hashed = BackupCrypto.hashPin(pin.text);
+    store.updatePrefs((pr) {
+      pr.lockEnabled = true;
+      pr.pinHash = hashed.hash;
+      pr.pinSalt = hashed.salt;
+    });
+    midadSnack(context, AppStrings.successDone);
+  }
+
+  Future<void> _encryptedBackup(BuildContext context) async {
+    final pw = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(AppStrings.encryptedBackup),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(AppStrings.backupPasswordWarn),
+            const SizedBox(height: 10),
+            TextField(
+              controller: pw,
+              obscureText: true,
+              decoration: InputDecoration(labelText: AppStrings.backupPassword),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(AppStrings.copyEncryptedBackup),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && pw.text.isNotEmpty && context.mounted) {
+      Clipboard.setData(ClipboardData(text: store.exportEncrypted(pw.text)));
+      midadSnack(context, AppStrings.backupCopied);
+    }
+  }
+
+  Future<void> _restore(BuildContext context) async {
+    final rawCtl = TextEditingController();
+    final pwCtl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(AppStrings.restoreBackupTitle),
-        content: TextField(
-          controller: controller,
-          maxLines: 8,
-          textDirection: TextDirection.ltr,
-          decoration: InputDecoration(hintText: '{ ... }'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(AppStrings.safetyBackupNote),
+              const SizedBox(height: 10),
+              TextField(
+                controller: rawCtl,
+                maxLines: 6,
+                decoration: InputDecoration(
+                  labelText: AppStrings.restoreBackupHint,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: pwCtl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: AppStrings.backupPassword,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -309,44 +704,122 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true && context.mounted) {
-      final preview = store.previewBackup(controller.text);
-      if (preview == null) {
-        snack(context, AppStrings.restoreInvalid);
-      } else {
-        final confirm = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: Text(AppStrings.restoreBackupTitle),
-            content: Text(
-              AppStrings.restorePreview(
-                preview['books']!,
-                preview['sessions']!,
-                preview['quotes']!,
-                preview['writings']!,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(AppStrings.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(AppStrings.restoreAction),
-              ),
-            ],
-          ),
-        );
-        if (confirm == true && context.mounted) {
-          final done = store.importJson(controller.text);
-          snack(
-            context,
-            done ? AppStrings.restoreDone : AppStrings.restoreInvalid,
-          );
-        }
+    if (ok != true || !context.mounted) return;
+    var raw = rawCtl.text.trim();
+    if (BackupCrypto.isEncrypted(raw)) {
+      final plain = BackupCrypto.decrypt(raw, pwCtl.text);
+      if (plain == null) {
+        midadSnack(context, AppStrings.wrongPassword);
+        return;
       }
+      raw = plain;
     }
-    controller.dispose();
+    final preview = store.previewBackup(raw);
+    if (preview == null) {
+      midadSnack(context, AppStrings.restoreInvalid);
+      return;
+    }
+    final confirm = await confirmDialog(
+      context,
+      title: AppStrings.restoreBackupTitle,
+      body: AppStrings.restorePreview(
+        preview['books'] ?? 0,
+        preview['sessions'] ?? 0,
+        preview['quotes'] ?? 0,
+        preview['writings'] ?? 0,
+      ),
+      confirmLabel: AppStrings.restoreAction,
+      destructive: false,
+    );
+    if (!confirm || !context.mounted) return;
+    final done = await store.importJsonSafe(raw);
+    if (context.mounted) {
+      midadSnack(
+        context,
+        done ? AppStrings.restoreDone : AppStrings.restoreInvalid,
+      );
+    }
+  }
+}
+
+class RecentlyDeletedScreen extends StatelessWidget {
+  final MidadStore store;
+  const RecentlyDeletedScreen({super.key, required this.store});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(AppStrings.recentlyDeleted)),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          store.purgeExpiredDeleted(notify: false);
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                AppStrings.trashNote,
+                style: TextStyle(color: context.palette.muted),
+              ),
+              if (store.deletedItems.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: store.restoreAllDeleted,
+                    child: Text(AppStrings.restoreAll),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              if (store.deletedItems.isEmpty)
+                EmptyState(
+                  message: AppStrings.trashEmpty,
+                  icon: Icons.delete_outline,
+                )
+              else
+                for (final item in store.deletedItems)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: BaseCard(
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          item.title.isEmpty ? item.type : item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${fmtDate(item.deletedAt)} · ${AppStrings.daysLeftInTrash(item.daysLeft(DateTime.now()))}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => store.restoreDeleted(item.id),
+                              child: Text(AppStrings.restoreItem),
+                            ),
+                            IconButton(
+                              tooltip: AppStrings.deleteForever,
+                              icon: Icon(
+                                Icons.delete_forever_outlined,
+                                color: context.palette.danger,
+                              ),
+                              onPressed: () async {
+                                final ok = await confirmDialog(
+                                  context,
+                                  title: AppStrings.deleteForever,
+                                  body: AppStrings.deleteForeverConfirm,
+                                );
+                                if (ok) store.deleteForever(item.id);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }

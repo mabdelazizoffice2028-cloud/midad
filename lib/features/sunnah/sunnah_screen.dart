@@ -8,6 +8,7 @@ import '../../data/catalog/sunnah_books.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 
+/// Preserved catalogue: 100 Ahl al-Sunnah books (BRD: do not remove).
 class SunnahScreen extends StatefulWidget {
   final MidadStore store;
   const SunnahScreen({super.key, required this.store});
@@ -17,185 +18,146 @@ class SunnahScreen extends StatefulWidget {
 
 class _State extends State<SunnahScreen> {
   String query = '';
-  String era = 'all';
+  String? era;
   String? field;
   String? level;
+  final searchCtl = TextEditingController();
+
   String eraLabel(String e) => switch (e) {
     'salaf' => AppStrings.sunnahSalaf,
     'classical' => AppStrings.sunnahClassical,
     _ => AppStrings.sunnahContemporary,
   };
+
   @override
   Widget build(BuildContext context) {
-    final fields = sunnahBooks.map((b) => b.field).toSet().toList()..sort();
-    final levels = sunnahBooks.map((b) => b.level).toSet().toList()..sort();
-    final books = sunnahBooks
+    final store = widget.store;
+    final fields = {for (final b in sunnahBooks) b.field}.toList()..sort();
+    final levels = {for (final b in sunnahBooks) b.level}.toList()..sort();
+    final list = sunnahBooks
         .where(
           (b) =>
-              (era == 'all' || b.era == era) &&
+              (era == null || b.era == era) &&
               (field == null || b.field == field) &&
               (level == null || b.level == level) &&
-              matchesQuery(query, [
-                b.title,
-                b.author,
-                b.field,
-                b.level,
-                b.note,
-                eraLabel(b.era),
-              ]),
+              matchesQuery(query, [b.title, b.author, b.field, b.note]),
         )
         .toList();
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              AppStrings.sunnahIntro,
-              style: TextStyle(height: 1.7, color: AppColors.muted),
-            ),
-          ),
-        ),
-        searchField(
-          AppStrings.searchSunnahBooks,
-          (v) => setState(() => query = v),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final e in [
-                ('all', AppStrings.all),
-                ('salaf', AppStrings.sunnahSalaf),
-                ('classical', AppStrings.sunnahClassical),
-                ('contemporary', AppStrings.sunnahContemporary),
-              ])
-                Padding(
-                  padding: EdgeInsetsDirectional.only(end: 8),
-                  child: ChoiceChip(
-                    label: Text(e.$2),
-                    selected: era == e.$1,
-                    onSelected: (_) => setState(() => era = e.$1),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final f in fields) ...[
-                ChoiceChip(
-                  label: Text(f),
-                  selected: field == f,
-                  onSelected: (_) =>
-                      setState(() => field = field == f ? null : f),
-                ),
-                SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: [
-              for (final l in levels) ...[
-                ChoiceChip(
-                  label: Text(l),
-                  selected: level == l,
-                  onSelected: (_) =>
-                      setState(() => level = level == l ? null : l),
-                ),
-                SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              AppStrings.sunnahCount(books.length),
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.brown,
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: books.isEmpty
-              ? emptyState(AppStrings.noResults, Icons.menu_book_outlined)
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 32),
-                  itemCount: books.length,
-                  itemBuilder: (_, i) => _card(context, books[i]),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _card(BuildContext context, SunnahBook b) {
-    final inLibrary = widget.store.hasBook(b.title, b.author);
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      appBar: AppBar(title: Text(AppStrings.sunnahBooks)),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             Text(
-              b.title,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              AppStrings.sunnahIntro,
+              style: TextStyle(color: context.palette.muted, height: 1.7),
             ),
-            SizedBox(height: 4),
-            Text(b.author, style: TextStyle(color: AppColors.muted)),
-            SizedBox(height: 8),
+            Text(AppStrings.sunnahCount(list.length)),
+            const SizedBox(height: 12),
+            MidadSearchField(
+              hint: AppStrings.searchSunnahBooks,
+              controller: searchCtl,
+              onChanged: (v) => setState(() => query = v),
+            ),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
+              spacing: 6,
               runSpacing: 6,
               children: [
-                Chip(label: Text(eraLabel(b.era))),
-                Chip(label: Text(b.field)),
-                Chip(label: Text(b.level)),
+                for (final e in ['salaf', 'classical', 'contemporary'])
+                  FilterChipX(
+                    label: eraLabel(e),
+                    selected: era == e,
+                    onTap: () => setState(() => era = era == e ? null : e),
+                  ),
               ],
             ),
-            SizedBox(height: 8),
-            Text(b.note, style: TextStyle(height: 1.7)),
-            SizedBox(height: 10),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: inLibrary
-                  ? Chip(
-                      avatar: Icon(Icons.check, size: 16),
-                      label: Text(AppStrings.inYourLibrary),
-                      backgroundColor: AppColors.blueSoft,
-                    )
-                  : OutlinedButton.icon(
-                      icon: Icon(Icons.bookmark_add_outlined, size: 18),
-                      label: Text(AppStrings.addToWishlist),
-                      onPressed: () {
-                        widget.store.addCatalogBook(
-                          Book(
-                            title: b.title,
-                            author: b.author,
-                            status: BookStatus.wishlist,
-                            notes: b.note,
-                            category: b.field,
-                          ),
-                        );
-                        snack(context, AppStrings.addedToWishlist(b.title));
-                        setState(() {});
-                      },
-                    ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in fields)
+                  FilterChipX(
+                    label: f,
+                    selected: field == f,
+                    onTap: () => setState(() => field = field == f ? null : f),
+                  ),
+                for (final l in levels)
+                  FilterChipX(
+                    label: l,
+                    selected: level == l,
+                    onTap: () => setState(() => level = level == l ? null : l),
+                  ),
+              ],
             ),
+            const SizedBox(height: 14),
+            if (list.isEmpty)
+              EmptyState(message: AppStrings.noResults)
+            else
+              for (final b in list)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BaseCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          b.title,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: context.palette.heading,
+                          ),
+                        ),
+                        Text(
+                          b.author,
+                          style: TextStyle(color: context.palette.muted),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            CategoryChip(label: eraLabel(b.era)),
+                            CategoryChip(label: b.field),
+                            StatusChip(label: b.level),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(b.note, style: const TextStyle(height: 1.7)),
+                        const SizedBox(height: 8),
+                        if (store.hasBook(b.title, b.author))
+                          StatusChip(label: AppStrings.inYourLibrary)
+                        else
+                          MidadSecondaryButton(
+                            label: AppStrings.addToWishlist,
+                            height: 36,
+                            icon: Icons.bookmark_add_outlined,
+                            onPressed: () {
+                              final added = store.addCatalogBook(
+                                Book(
+                                  title: b.title,
+                                  author: b.author,
+                                  category: b.field,
+                                  ownership: OwnershipStatus.wishlist,
+                                  readingStatus: ReadingStatus.notStarted,
+                                  notes: b.note,
+                                ),
+                              );
+                              midadSnack(
+                                context,
+                                added
+                                    ? AppStrings.addedToWishlist(b.title)
+                                    : AppStrings.inYourLibrary,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
           ],
         ),
       ),

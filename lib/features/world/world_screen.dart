@@ -8,24 +8,30 @@ import '../../data/catalog/world_authors.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 
+/// Preserved world-literature catalogue (BRD: do not remove).
 class WorldScreen extends StatefulWidget {
   final MidadStore store;
   const WorldScreen({super.key, required this.store});
   @override
-  State<WorldScreen> createState() => _WorldState();
+  State<WorldScreen> createState() => _State();
 }
 
-class _WorldState extends State<WorldScreen> {
+class _State extends State<WorldScreen> {
   String query = '';
   String? era;
   String? country;
+  final searchCtl = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
-    final eras = worldAuthors.map((a) => a.era).toSet().toList()..sort();
-    final countries = worldAuthors.map((a) => a.country).toSet().toList()
+    final store = widget.store;
+    final eras = {for (final a in worldAuthors) a.era}.toList()..sort();
+    final countries = {for (final a in worldAuthors) a.country}.toList()
       ..sort();
-    final authors = worldAuthors
+    final dayAuthor =
+        worldAuthors[DateTime.now().difference(DateTime(2026)).inDays.abs() %
+            worldAuthors.length];
+    final list = worldAuthors
         .where(
           (a) =>
               (era == null || a.era == era) &&
@@ -39,160 +45,118 @@ class _WorldState extends State<WorldScreen> {
               ]),
         )
         .toList();
-    final day = DateTime.now().difference(DateTime(2026)).inDays;
-    final discovery = worldAuthors[day.abs() % worldAuthors.length];
-    return Column(
-      children: [
-        searchField(AppStrings.searchAuthors, (v) => setState(() => query = v)),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Card(
-            color: AppColors.sand,
-            child: ListTile(
-              leading: Icon(Icons.lightbulb_outline, color: AppColors.gold),
-              title: Text(
-                '${AppStrings.discoveryOfDay}: ${discovery.name}',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(
-                '${discovery.country} · ${discovery.era} · ${AppStrings.famousWork(discovery.knownWork)}',
+    return Scaffold(
+      appBar: AppBar(title: Text(AppStrings.worldLiterature)),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DashboardCard(
+              title: AppStrings.discoveryOfDay,
+              icon: Icons.public_outlined,
+              child: Text(
+                '${dayAuthor.name} — ${dayAuthor.knownWork}',
+                style: const TextStyle(fontSize: 18, height: 1.7),
               ),
             ),
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              ChoiceChip(
-                label: Text(AppStrings.all),
-                selected: era == null && country == null,
-                onSelected: (_) => setState(() {
-                  era = null;
-                  country = null;
-                }),
-              ),
-              for (final e in eras) ...[
-                SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(e),
-                  selected: era == e,
-                  onSelected: (_) => setState(() => era = era == e ? null : e),
-                ),
+            const SizedBox(height: 12),
+            MidadSearchField(
+              hint: AppStrings.searchAuthors,
+              controller: searchCtl,
+              onChanged: (v) => setState(() => query = v),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in eras)
+                  FilterChipX(
+                    label: e,
+                    selected: era == e,
+                    onTap: () => setState(() => era = era == e ? null : e),
+                  ),
+                for (final c in countries)
+                  FilterChipX(
+                    label: c,
+                    selected: country == c,
+                    onTap: () =>
+                        setState(() => country = country == c ? null : c),
+                  ),
               ],
-              for (final c in countries) ...[
-                SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(c),
-                  selected: country == c,
-                  onSelected: (_) =>
-                      setState(() => country = country == c ? null : c),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Expanded(
-          child: authors.isEmpty
-              ? emptyState(AppStrings.noResults, Icons.public_outlined)
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  itemCount: authors.length,
-                  itemBuilder: (_, i) {
-                    final a = authors[i];
-                    final inLibrary = widget.store.hasBook(a.knownWork, a.name);
-                    return Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            const SizedBox(height: 14),
+            if (list.isEmpty)
+              EmptyState(message: AppStrings.noResults)
+            else
+              for (final a in list)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BaseCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          a.name,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: context.palette.heading,
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 6,
                           children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  backgroundColor: AppColors.beige,
-                                  child: Icon(
-                                    Icons.person_outline,
-                                    color: AppColors.brown,
-                                  ),
-                                ),
-                                SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        a.name,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${a.country} · ${a.era}',
-                                        style: TextStyle(
-                                          color: AppColors.muted,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 10),
-                            Text(
-                              AppStrings.famousWork(a.knownWork),
-                              style: TextStyle(
-                                color: AppColors.blue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(a.whyRead, style: TextStyle(height: 1.7)),
-                            SizedBox(height: 8),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: inLibrary
-                                  ? Chip(
-                                      avatar: Icon(Icons.check, size: 16),
-                                      label: Text(AppStrings.inYourLibrary),
-                                      backgroundColor: AppColors.blueSoft,
-                                    )
-                                  : OutlinedButton.icon(
-                                      icon: Icon(
-                                        Icons.bookmark_add_outlined,
-                                        size: 18,
-                                      ),
-                                      label: Text(AppStrings.addToWishlist),
-                                      onPressed: () {
-                                        widget.store.addCatalogBook(
-                                          Book(
-                                            title: a.knownWork,
-                                            author: a.name,
-                                            status: BookStatus.wishlist,
-                                            category: a.era,
-                                          ),
-                                        );
-                                        snack(
-                                          context,
-                                          AppStrings.addedToWishlist(
-                                            a.knownWork,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
+                            CategoryChip(label: a.country),
+                            StatusChip(label: a.era),
                           ],
                         ),
-                      ),
-                    );
-                  },
+                        const SizedBox(height: 6),
+                        Text(
+                          AppStrings.famousWork(a.knownWork),
+                          style: const TextStyle(height: 1.7),
+                        ),
+                        Text(
+                          a.whyRead,
+                          style: TextStyle(
+                            color: context.palette.muted,
+                            height: 1.7,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (store.hasBook(a.knownWork, a.name))
+                          StatusChip(label: AppStrings.inYourLibrary)
+                        else
+                          MidadSecondaryButton(
+                            label: AppStrings.addToWishlist,
+                            height: 36,
+                            icon: Icons.bookmark_add_outlined,
+                            onPressed: () {
+                              final added = store.addCatalogBook(
+                                Book(
+                                  title: a.knownWork,
+                                  author: a.name,
+                                  category: AppStrings.worldLiterature,
+                                  ownership: OwnershipStatus.wishlist,
+                                  readingStatus: ReadingStatus.notStarted,
+                                ),
+                              );
+                              midadSnack(
+                                context,
+                                added
+                                    ? AppStrings.addedToWishlist(a.knownWork)
+                                    : AppStrings.inYourLibrary,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
