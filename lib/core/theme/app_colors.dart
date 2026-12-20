@@ -148,6 +148,16 @@ class AppColors {
   static const lightIvory = Color(0xFFF1EEE7);
   static const mutedBlueGray = Color(0xFFB5C0CB);
   static const lightCalmBlue = Color(0xFF9BB6D2);
+
+  /// Generated-cover palette (calm, coordinated; no fabricated covers).
+  static const coverPalette = [
+    Color(0xFF7896B5),
+    Color(0xFF8FA58B),
+    Color(0xFFA79BC0),
+    Color(0xFFC2A878),
+    Color(0xFF5B7A99),
+    Color(0xFF9B8B7A),
+  ];
 }
 
 extension PaletteX on BuildContext {

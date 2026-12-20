@@ -10,6 +10,13 @@ import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../writing/writing_screen.dart';
 
+String salonStatusLabel(String status) => switch (status) {
+  'ready' => AppStrings.salonReady,
+  'held' => AppStrings.salonHeld,
+  'archived' => AppStrings.salonArchived,
+  _ => AppStrings.salonPreparing,
+};
+
 String salonTypeLabel(String type) => switch (type) {
   'book' => AppStrings.sessionTypeBook,
   'review' => AppStrings.sessionTypeReview,
@@ -134,7 +141,7 @@ class _SalonState extends State<SalonScreen> {
                             typeLabel: salonTypeLabel(d.type),
                             excerpt: d.summary.isEmpty ? d.body : d.summary,
                             dateLabel: fmtDate(d.updatedAt),
-                            statusLabel: d.status,
+                            statusLabel: salonStatusLabel(d.status),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -250,7 +257,7 @@ class SalonDetailPage extends StatelessWidget {
                 spacing: 6,
                 children: [
                   CategoryChip(label: salonTypeLabel(session.type)),
-                  StatusChip(label: session.status),
+                  StatusChip(label: salonStatusLabel(session.status)),
                   StatusChip(label: fmtDate(session.updatedAt)),
                 ],
               ),

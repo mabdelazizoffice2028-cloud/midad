@@ -9,6 +9,7 @@ import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 import '../quotes/quotes_screen.dart';
 import '../reading/reading_screen.dart';
+import '../salon/salon_screen.dart';
 import '../sunnah/sunnah_screen.dart';
 import '../world/world_screen.dart';
 
@@ -1116,7 +1117,7 @@ class BookDetailPage extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: SalonCard(
                       title: d.title,
-                      typeLabel: d.type,
+                      typeLabel: salonTypeLabel(d.type),
                       excerpt: d.summary.isEmpty ? d.body : d.summary,
                     ),
                   ),

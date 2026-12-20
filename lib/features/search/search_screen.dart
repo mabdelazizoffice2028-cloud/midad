@@ -85,7 +85,10 @@ class _State extends State<GlobalSearchScreen> {
         }
         openBook(context, store, book);
       default:
-        midadSnack(context, AppStrings.quickIdeas);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => WritingScreen(store: store)),
+        );
     }
   }
 
