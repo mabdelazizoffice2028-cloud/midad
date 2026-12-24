@@ -7,6 +7,12 @@ plugins {
 }
 
 val keyPropsFile = rootProject.file("key.properties")
+// CI may build a deliberately unsigned release APK for local signing with
+// the stable key. This is opt-in only (-PmidadUnsignedCi=true); ordinary
+// release builds still fail closed when key.properties is absent.
+val unsignedCiBuild =
+    providers.gradleProperty("midadUnsignedCi").orNull == "true" ||
+        System.getenv("MIDAD_UNSIGNED_CI") == "true"
 
 android {
     namespace = "com.mustafa.midad"
@@ -47,7 +53,8 @@ android {
             // Never fall back to the debug key: a release build without
             // key.properties fails below instead of producing an APK
             // signed with the wrong identity.
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig =
+                if (unsignedCiBuild) null else signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
         }
@@ -63,7 +70,7 @@ gradle.taskGraph.whenReady {
             (name.startsWith("assemble") || name.startsWith("bundle") ||
                 name.startsWith("package") || name.startsWith("sign"))
     }
-    if (releaseTask && !keyPropsFile.exists()) {
+    if (releaseTask && !unsignedCiBuild && !keyPropsFile.exists()) {
         throw GradleException(
             "android/key.properties is missing: refusing to build a release " +
                 "signed with the debug key. Restore the Midad release " +
