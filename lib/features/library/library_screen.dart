@@ -9,6 +9,7 @@ import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 import '../quotes/quotes_screen.dart';
 import '../reading/reading_screen.dart';
+import '../v14/v14_hub.dart';
 import '../salon/salon_screen.dart';
 import '../sunnah/sunnah_screen.dart';
 import '../world/world_screen.dart';
@@ -61,6 +62,36 @@ class _LibraryState extends State<LibraryScreen> {
     return list;
   }
 
+  bool get _hasActiveFilters =>
+      category != null ||
+      tag != null ||
+      favoritesOnly ||
+      ownershipFilter != null ||
+      readingFilter != null;
+
+  void _clearFilters() => setState(() {
+    category = null;
+    tag = null;
+    favoritesOnly = false;
+    ownershipFilter = null;
+    readingFilter = null;
+    view = 'all';
+    query = '';
+    searchCtl.clear();
+  });
+
+  /// Honest result count in natural Arabic: كتاب واحد / كتابان / N كتابًا,
+  /// with the library total when a filter is narrowing the list.
+  String _resultsLabel(int shown, int total) {
+    final noun = switch (shown) {
+      0 => 'لا كتب مطابقة',
+      1 => 'كتاب واحد',
+      2 => 'كتابان',
+      _ => '$shown كتابًا',
+    };
+    return shown == total ? noun : '$noun من $total';
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
@@ -100,6 +131,27 @@ class _LibraryState extends State<LibraryScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: MidadSecondaryButton(
+                          label: 'استيراد كتاب رقمي',
+                          icon: Icons.upload_file_outlined,
+                          onPressed: () =>
+                              V14(store).importDigitalBooks(context),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: MidadSecondaryButton(
+                          label: 'كل المرفقات',
+                          icon: Icons.attach_file_outlined,
+                          onPressed: () => V14(store).openGallery(context),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   SingleChildScrollView(
@@ -172,9 +224,15 @@ class _LibraryState extends State<LibraryScreen> {
                       ),
                     ],
                   ),
-                  if (category != null || tag != null || favoritesOnly)
+                  // Every active filter is visible and removable here —
+                  // including ownership/reading, which used to hide inside
+                  // the sheet with no trace on the page.
+                  if (_hasActiveFilters) ...[
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (category != null)
                           TagChip(
@@ -186,6 +244,18 @@ class _LibraryState extends State<LibraryScreen> {
                             label: tag!,
                             onDeleted: () => setState(() => tag = null),
                           ),
+                        if (ownershipFilter != null)
+                          TagChip(
+                            label: ownershipFilter!.label,
+                            onDeleted: () =>
+                                setState(() => ownershipFilter = null),
+                          ),
+                        if (readingFilter != null)
+                          TagChip(
+                            label: readingFilter!.label,
+                            onDeleted: () =>
+                                setState(() => readingFilter = null),
+                          ),
                         if (favoritesOnly)
                           TagChip(
                             label: AppStrings.favoritesOnly,
@@ -193,17 +263,20 @@ class _LibraryState extends State<LibraryScreen> {
                                 setState(() => favoritesOnly = false),
                           ),
                         TextButton(
-                          onPressed: () => setState(() {
-                            category = null;
-                            tag = null;
-                            favoritesOnly = false;
-                            ownershipFilter = null;
-                            readingFilter = null;
-                          }),
+                          onPressed: _clearFilters,
                           child: Text(AppStrings.clearFilters),
                         ),
                       ],
                     ),
+                  ],
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _resultsLabel(books.length, store.books.length),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),
@@ -215,13 +288,17 @@ class _LibraryState extends State<LibraryScreen> {
                       ? AppStrings.libraryEmpty
                       : AppStrings.noResults,
                   icon: Icons.library_books_outlined,
-                  actionLabel: AppStrings.newBook,
-                  onAction: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => BookFormPage(store: store),
-                    ),
-                  ),
+                  actionLabel: store.books.isEmpty
+                      ? AppStrings.newBook
+                      : AppStrings.clearFilters,
+                  onAction: store.books.isEmpty
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => BookFormPage(store: store),
+                          ),
+                        )
+                      : _clearFilters,
                 ),
               )
             else if (grid)
@@ -244,6 +321,7 @@ class _LibraryState extends State<LibraryScreen> {
                     progress: books[i].progress,
                     coverColor: books[i].coverColor,
                     favorite: books[i].favorite,
+                    cover: V14(store).coverWidget(books[i], width: 84),
                     onTap: () => openBook(context, store, books[i]),
                   ),
                 ),
@@ -259,12 +337,7 @@ class _LibraryState extends State<LibraryScreen> {
                       onTap: () => openBook(context, store, books[i]),
                       child: Row(
                         children: [
-                          BookCover(
-                            title: books[i].title,
-                            author: books[i].author,
-                            colorIndex: books[i].coverColor,
-                            width: 56,
-                          ),
+                          V14(store).coverWidget(books[i], width: 56),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -272,17 +345,13 @@ class _LibraryState extends State<LibraryScreen> {
                               children: [
                                 Text(
                                   books[i].title,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: context.palette.heading,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
                                 Text(
                                   books[i].author,
-                                  style: TextStyle(
-                                    color: context.palette.muted,
-                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 Wrap(
                                   spacing: 6,
@@ -293,14 +362,24 @@ class _LibraryState extends State<LibraryScreen> {
                                     ),
                                   ],
                                 ),
-                                if (books[i].pages > 0)
+                                if (books[i].pages > 0) ...[
+                                  const SizedBox(height: 6),
+                                  MidadProgressBar(
+                                    value: books[i].progress,
+                                    minHeight: 6,
+                                  ),
+                                  const SizedBox(height: 4),
                                   Text(
                                     AppStrings.bookProgress(
                                       books[i].currentPage,
                                       books[i].pages,
                                       books[i].progressPercent,
                                     ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
+                                ],
                               ],
                             ),
                           ),
@@ -496,6 +575,21 @@ class _BookFormState extends State<BookFormPage> {
     text: (widget.existing?.year ?? 0) == 0 ? '' : '${widget.existing!.year}',
   );
   late final notes = TextEditingController(text: widget.existing?.notes ?? '');
+  late final translator = TextEditingController(
+    text: widget.existing?.translator ?? '',
+  );
+  late final edition = TextEditingController(
+    text: widget.existing?.edition ?? '',
+  );
+  late final language = TextEditingController(
+    text: widget.existing?.language ?? '',
+  );
+  late final sourceNote = TextEditingController(
+    text: widget.existing?.sourceNote ?? '',
+  );
+  late final description = TextEditingController(
+    text: widget.existing?.description ?? '',
+  );
   late final impression = TextEditingController(
     text: widget.existing?.finalImpression ?? '',
   );
@@ -548,7 +642,13 @@ class _BookFormState extends State<BookFormPage> {
       ..notes = notes.text.trim()
       ..finalImpression = impression.text.trim()
       ..coverColor = coverColor
-      ..acquisitionDate = acquisition;
+      ..acquisitionDate = acquisition
+      ..translator = translator.text.trim()
+      ..edition = edition.text.trim()
+      ..language = language.text.trim()
+      ..sourceNote = sourceNote.text.trim()
+      ..description = description.text.trim()
+      ..updatedAt = DateTime.now();
     if (widget.store.isDuplicate(book)) {
       final ok = await confirmDialog(
         context,
@@ -686,6 +786,27 @@ class _BookFormState extends State<BookFormPage> {
               ),
             ],
           ),
+          MidadTextField(label: 'المترجم', controller: translator),
+          Row(
+            children: [
+              Expanded(
+                child: MidadTextField(label: 'الطبعة', controller: edition),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: MidadTextField(label: 'اللغة', controller: language),
+              ),
+            ],
+          ),
+          MidadTextField(
+            label: 'المصدر أو ملاحظة الاقتناء',
+            controller: sourceNote,
+          ),
+          MidadTextField(
+            label: 'وصف أو ملاحظة فهرسة',
+            controller: description,
+            maxLines: 3,
+          ),
           ListTile(
             title: Text(AppStrings.acquisitionDate),
             subtitle: Text(acquisition == null ? '—' : fmtDate(acquisition!)),
@@ -818,14 +939,7 @@ class BookDetailPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Center(
-                child: BookCover(
-                  title: book.title,
-                  author: book.author,
-                  colorIndex: book.coverColor,
-                  width: 140,
-                ),
-              ),
+              Center(child: V14(store).coverWidget(book, width: 140)),
               const SizedBox(height: 16),
               Text(
                 book.title,
@@ -854,6 +968,60 @@ class BookDetailPage extends StatelessWidget {
                   for (final t in book.tags) TagChip(label: t),
                 ],
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (book.digitalAssetId.isNotEmpty)
+                    MidadPrimaryButton(
+                      label: 'اقرأ الآن',
+                      icon: Icons.menu_book_outlined,
+                      onPressed: () => V14(store).readBook(context, book),
+                    ),
+                  MidadSecondaryButton(
+                    label: 'إدارة الغلاف',
+                    icon: Icons.image_outlined,
+                    onPressed: () => V14(store).chooseCover(context, book),
+                  ),
+                  MidadSecondaryButton(
+                    label: 'حزمة تصدير الكتاب',
+                    icon: Icons.archive_outlined,
+                    onPressed: () => V14(store).exportPackage(
+                      context,
+                      name: 'midad-book-${book.id}',
+                      data: {
+                        'book': book.toJson(),
+                        'quotes': store
+                            .quotesForBook(book)
+                            .map((q) => q.toJson())
+                            .toList(),
+                        'notes': store
+                            .notesForBook(book.id)
+                            .map((n) => n.toJson())
+                            .toList(),
+                        'sessions': store
+                            .sessionsForBook(book.id)
+                            .map((e) => e.toJson())
+                            .toList(),
+                      },
+                      included: V14(store).forParent('book', book.id),
+                    ),
+                  ),
+                ],
+              ),
+              if (book.bookmarks.isNotEmpty) ...[
+                const SectionHeader(title: 'العلامات المرجعية'),
+                for (final mark in book.bookmarks)
+                  ListTile(
+                    leading: const Icon(Icons.bookmark_outline),
+                    title: Text('${mark['label'] ?? 'علامة'}'),
+                    subtitle: Text('${mark['page'] ?? mark['location'] ?? ''}'),
+                  ),
+              ],
+              V14(store)
+                  .attachmentSection(context, 'book', book.id, book.title),
               const SizedBox(height: 16),
               DashboardCard(
                 title: AppStrings.updateProgress,

@@ -32,10 +32,11 @@ Pass 2 — features per section (below). Pass 3 — data/tests/APK contents.
   independent sizes; sounds/haptics/reduced motion.
 - §10 Search: dedicated screen, 6 filters + notes, Arabic normalization,
   opens original, context preserved by navigation stack.
-- §11 Data: full backup + checksum + schema; AES-256-GCM/PBKDF2 optional
-  encryption; restore preview/safety/rollback; CSV + MD/TXT exports
-  (clipboard, explicit user handling — documented limitation vs file
-  save dialog, which needs a plugin/permissions).
+- §11 Data: full backup + SHA-256 checksum (legacy FNV-1a backups still
+  importable) + schema 4; AES-256-GCM/PBKDF2 optional
+  encryption; restore preview/safety/rollback; CSV + MD/TXT exports.
+  BRD v1.4 adds ZIP full backup/export packages with binaries, manifest,
+  exact lengths and SHA-256 validation before staged restore.
 - §12 Privacy: private defaults, PIN lock hashed + auto-lock + draft
   preservation, Recently Deleted 30 days all types, book deletion
   3 choices with summary.
@@ -48,13 +49,31 @@ Pass 2 — features per section (below). Pass 3 — data/tests/APK contents.
 - §15 Accessibility: semantics, 48dp targets, contrast-documented
   palette, text scaling respected, RTL; limitation: no real-device
   TalkBack test in this environment.
-- §16 Performance/offline: local-first, lazy lists, one small dependency
-  (pointycastle, crypto only), arm64 APK ~18.5 MB.
-- §17 Testing: analyze clean, 26 tests incl. migration/encryption/
-  restore/search/stats/PIN; journeys A–D covered by unit/widget tests
-  at store level; device-tier testing pending owner's phone.
+- §16 Performance/offline: local-first, lazy lists, offline dependencies
+  only (reader/archive/parser/crypto/picker), no INTERNET permission.
+- §17 Testing: analyze clean; full unit/widget suite covers migration,
+  encryption, restore, search, stats, PIN, reader, assets and reliability.
+  Device-tier testing remains pending on the owner's phone.
 - §18–19 Roadmap/reporting: README phase report; docs handover set.
 - §20 Constraints: same applicationId com.mustafa.midad, signing config
   preserved (key.properties if present else debug, unchanged), no
   keystore committed, CI analyze+test+build.
 - §22 Out of scope respected: no cloud/accounts/publishing/gamification.
+
+## BRD v1.4 pass
+- Preserve: Amiri, palettes, four destinations, catalogues, offline/no INTERNET.
+- New: PDF/EPUB integrated readers, digital import, attachments in
+  book/writing/salon, cover sources/editor, unified gallery, image preview,
+  batch import, storage dashboard, writing/digital export packages,
+  full backup package with binaries + restore.
+- Improve: schema 4 migration, metadata, Arabic asset search, writing
+  checkpoint/version history, diagnostics, FLAG_SECURE with lock.
+- Dependencies: pdfrx, archive, xml, html, crypto, path_provider,
+  file_picker (scoped pickers; no broad storage/network permission).
+- Unverified on real device: TalkBack, low-memory large files, picker flows,
+  recent-apps snapshot, Mustafa phone trial.
+
+- Gemini risk pass: checkpoint/session/base binding, protected version
+  pruning, diagnostic allow-listing, derived-only Arabic normalization,
+  metadata-commit rollback for imports, staged full-package restore and
+  future-schema refusal are implemented and unit-tested where feasible.

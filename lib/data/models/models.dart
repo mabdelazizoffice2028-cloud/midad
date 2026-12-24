@@ -1,6 +1,6 @@
 import '../../core/strings/app_strings.dart';
 
-/// Data models (schema 3). Ownership and reading status are independent
+/// Data models (schema 4; schema 3 and earlier migrate in store). Ownership and reading status are independent
 /// fields (BRD §5.3); legacy schema-2 `status` migrates in [Book.fromJson].
 
 enum OwnershipStatus { owned, wishlist, borrowed, other }
@@ -66,6 +66,22 @@ class Book {
   DateTime? startedAt;
   DateTime? finishedAt;
   DateTime? lastOpenedAt;
+  String translator;
+  String edition;
+  String language;
+  String sourceNote;
+  String description;
+  DateTime? updatedAt;
+  String digitalAssetId;
+  String coverAssetId;
+  String bundledCoverId;
+  Map<String, dynamic> coverTransform;
+  int pdfPage;
+  int pdfPageCount;
+  String epubLocation;
+  double epubProgress;
+  List<Map<String, dynamic>> bookmarks;
+  Map<String, dynamic> readerPrefs;
 
   Book({
     String? id,
@@ -92,7 +108,26 @@ class Book {
     this.startedAt,
     this.finishedAt,
     this.lastOpenedAt,
-  }) : id = id ?? newId(),
+    this.translator = '',
+    this.edition = '',
+    this.language = '',
+    this.sourceNote = '',
+    this.description = '',
+    this.updatedAt,
+    this.digitalAssetId = '',
+    this.coverAssetId = '',
+    this.bundledCoverId = '',
+    Map<String, dynamic>? coverTransform,
+    this.pdfPage = 0,
+    this.pdfPageCount = 0,
+    this.epubLocation = '',
+    this.epubProgress = 0,
+    List<Map<String, dynamic>>? bookmarks,
+    Map<String, dynamic>? readerPrefs,
+  }) : coverTransform = coverTransform ?? {},
+       bookmarks = bookmarks ?? [],
+       readerPrefs = readerPrefs ?? {},
+       id = id ?? newId(),
        tags = tags ?? <String>[],
        addedAt = addedAt ?? DateTime.now();
 
@@ -130,6 +165,22 @@ class Book {
     'startedAt': startedAt?.toIso8601String(),
     'finishedAt': finishedAt?.toIso8601String(),
     'lastOpenedAt': lastOpenedAt?.toIso8601String(),
+    'translator': translator,
+    'edition': edition,
+    'language': language,
+    'sourceNote': sourceNote,
+    'description': description,
+    'updatedAt': updatedAt?.toIso8601String(),
+    'digitalAssetId': digitalAssetId,
+    'coverAssetId': coverAssetId,
+    'bundledCoverId': bundledCoverId,
+    'coverTransform': coverTransform,
+    'pdfPage': pdfPage,
+    'pdfPageCount': pdfPageCount,
+    'epubLocation': epubLocation,
+    'epubProgress': epubProgress,
+    'bookmarks': bookmarks,
+    'readerPrefs': readerPrefs,
   };
 
   factory Book.fromJson(Map<String, dynamic> j) {
@@ -177,6 +228,31 @@ class Book {
       startedAt: _dateOrNull(j['startedAt']),
       finishedAt: _dateOrNull(j['finishedAt']),
       lastOpenedAt: _dateOrNull(j['lastOpenedAt']),
+      translator: _str(j['translator']),
+      edition: _str(j['edition']),
+      language: _str(j['language']),
+      sourceNote: _str(j['sourceNote']),
+      description: _str(j['description']),
+      updatedAt: _dateOrNull(j['updatedAt']),
+      digitalAssetId: _str(j['digitalAssetId']),
+      coverAssetId: _str(j['coverAssetId']),
+      bundledCoverId: _str(j['bundledCoverId']),
+      coverTransform: j['coverTransform'] is Map
+          ? Map<String, dynamic>.from(j['coverTransform'] as Map)
+          : {},
+      pdfPage: _int(j['pdfPage']),
+      pdfPageCount: _int(j['pdfPageCount']),
+      epubLocation: _str(j['epubLocation']),
+      epubProgress: _double(j['epubProgress']).clamp(0, 1).toDouble(),
+      bookmarks: j['bookmarks'] is List
+          ? (j['bookmarks'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+          : [],
+      readerPrefs: j['readerPrefs'] is Map
+          ? Map<String, dynamic>.from(j['readerPrefs'] as Map)
+          : {},
     );
   }
 }

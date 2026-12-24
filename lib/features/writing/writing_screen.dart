@@ -9,7 +9,9 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
+import '../../data/reliability/editor_draft_file.dart';
 import '../../data/repositories/midad_store.dart';
+import '../v14/v14_hub.dart';
 
 class WritingScreen extends StatefulWidget {
   final MidadStore store;
@@ -457,35 +459,196 @@ void openEditor(BuildContext context, MidadStore store, {WritingEntry? entry}) {
 
 /// Page-like Amiri editor, markdown-style formatting, debounced autosave
 /// with honest Saving/Saved/Failed states (BRD §6.3–6.4).
+///
+/// Report item 3-1: a keystroke no longer rewrites the whole
+/// library. Typing only marks the draft dirty; the draft is written
+/// to its own small file after [draftDebounce] (and at most every
+/// [draftMaxWait] during continuous typing), and the canonical
+/// whole-library save runs after [canonicalDebounce] of quiet, on
+/// exit, or on retry. Version-history snapshots are taken at most
+/// every [snapshotInterval] while editing, plus once on exit when
+/// the content changed since the last snapshot, so the retained
+/// history spans sessions instead of the last few pauses.
 class WritingEditorPage extends StatefulWidget {
   final MidadStore store;
   final WritingEntry? existing;
-  const WritingEditorPage({super.key, required this.store, this.existing});
+
+  /// Injectable for tests; production writes per-record draft files
+  /// under the application documents directory.
+  final EditorDraftFileStore? draftStore;
+  final Duration draftDebounce;
+  final Duration draftMaxWait;
+  final Duration canonicalDebounce;
+  final Duration snapshotInterval;
+
+  const WritingEditorPage({
+    super.key,
+    required this.store,
+    this.existing,
+    this.draftStore,
+    this.draftDebounce = const Duration(milliseconds: 1200),
+    this.draftMaxWait = const Duration(seconds: 10),
+    this.canonicalDebounce = const Duration(seconds: 4),
+    this.snapshotInterval = const Duration(minutes: 5),
+  });
   @override
   State<WritingEditorPage> createState() => _EditorState();
 }
 
 enum _SaveState { idle, saving, saved, failed }
 
-class _EditorState extends State<WritingEditorPage> {
+class _EditorState extends State<WritingEditorPage>
+    with WidgetsBindingObserver {
   late final WritingEntry entry =
       widget.existing ?? WritingEntry(title: '', body: '');
   late final titleCtl = TextEditingController(text: entry.title);
   late final bodyCtl = TextEditingController(text: entry.body);
   late final categoryCtl = TextEditingController(text: entry.category);
   late final tagsCtl = TextEditingController(text: entry.tags.join('، '));
-  Timer? debounce;
+  late final EditorDraftFileStore draftStore =
+      widget.draftStore ?? EditorDraftFileStore();
+  Timer? draftTimer;
+  Timer? canonicalTimer;
   _SaveState saveState = _SaveState.idle;
   bool preview = false;
+
+  /// Focus mode: only the page (title + body) and the word count.
+  bool focusMode = false;
   int writeSeq = 0;
+
+  /// Last content confirmed by a canonical save. Advances after
+  /// every successful save so a later draft is always bound to the
+  /// document it actually diverged from.
+  late String baseTitle = entry.title;
+  late String baseBody = entry.body;
+  late final String sessionId = newId();
+
+  /// When the current unsaved burst started (bounds draft latency
+  /// during continuous typing), and when the last version snapshot
+  /// was taken in this session.
+  DateTime? dirtySince;
+  bool userEdited = false;
+  DateTime? lastSnapshotAt;
+  bool snapshotDirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerRecovery());
+  }
+
+  /// Offers the newest recoverable draft: the per-record draft file
+  /// first, then a legacy in-library checkpoint from before the
+  /// draft file existed. A draft bound to different confirmed
+  /// content is stale and is discarded, never applied silently.
+  Future<void> _offerRecovery() async {
+    if (!mounted) return;
+    final base = MidadStore.strongChecksumOf({
+      'title': entry.title,
+      'body': entry.body,
+    });
+    bool bound(String? sha, int? length) =>
+        sha == null || (sha == base.sha256 && length == base.length);
+
+    final draft = await draftStore.read(entry.id);
+    if (!mounted) return;
+    // The user already started typing: never interrupt or overwrite.
+    if (userEdited) return;
+    if (draft != null) {
+      if (!bound(draft.baseSha256, draft.baseLength)) {
+        await draftStore.delete(entry.id);
+      } else if (draft.title != entry.title ||
+          draft.body != entry.body ||
+          draft.category != entry.category ||
+          draft.status != entry.status ||
+          draft.tags.join('، ') != entry.tags.join('، ')) {
+        final restore = await _confirmRestore();
+        if (!mounted) return;
+        if (restore) {
+          titleCtl.text = draft.title;
+          bodyCtl.text = draft.body;
+          categoryCtl.text = draft.category;
+          tagsCtl.text = draft.tags.join('، ');
+          setState(() => entry.status = draft.status);
+          _scheduleSave();
+        } else {
+          await draftStore.delete(entry.id);
+          widget.store.clearCheckpoint(entry.id);
+        }
+        return;
+      } else {
+        // Draft identical to the confirmed document: nothing to do.
+        await draftStore.delete(entry.id);
+        return;
+      }
+    }
+
+    final cp = widget.store.checkpointFor(entry.id);
+    if (cp == null) return;
+    if (!bound(cp['baseSha256'] as String?, cp['baseLength'] as int?)) {
+      widget.store.clearCheckpoint(entry.id);
+      return;
+    }
+    if (cp['body'] == entry.body && cp['title'] == entry.title) return;
+    final restore = await _confirmRestore();
+    if (!mounted) return;
+    if (restore) {
+      titleCtl.text = '${cp['title'] ?? ''}';
+      bodyCtl.text = '${cp['body'] ?? ''}';
+      _scheduleSave();
+    } else {
+      widget.store.clearCheckpoint(entry.id);
+    }
+  }
+
+  Future<bool> _confirmRestore() => confirmDialog(
+    context,
+    title: 'مسودة قابلة للاسترداد',
+    body: 'وجد مداد مسودة أحدث من آخر حفظ مؤكد لهذا النص. استعادتها؟',
+    confirmLabel: 'استعادة المسودة',
+    destructive: false,
+  );
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // Flush only the small draft file, not the whole library:
+      // backgrounding must stay cheap, and the draft is enough to
+      // recover if the system kills the app while it is away.
+      _flushDraft();
+    }
+  }
 
   @override
   void dispose() {
-    debounce?.cancel();
-    // Final flush so navigation never loses the draft.
+    WidgetsBinding.instance.removeObserver(this);
+    draftTimer?.cancel();
+    canonicalTimer?.cancel();
+    // Final flush so navigation never loses the draft: one exit
+    // snapshot (when due) plus the canonical save. The draft file
+    // is removed only after that save is confirmed; if the app is
+    // killed first, the draft remains recoverable on next open.
     _syncEntry();
     if (entry.title.trim().isNotEmpty || entry.body.trim().isNotEmpty) {
-      widget.store.autosaveWriting(entry);
+      _snapshotIfDue(onExit: true);
+      final savedTitle = entry.title;
+      final savedBody = entry.body;
+      widget.store.autosaveWriting(entry).then((ok) {
+        if (ok) {
+          widget.store.clearCheckpoint(entry.id);
+          // Only clear the draft if it still holds what was saved.
+          draftStore.read(entry.id).then((draft) {
+            if (draft != null &&
+                draft.title == savedTitle &&
+                draft.body == savedBody) {
+              draftStore.delete(entry.id);
+            }
+          });
+        }
+      });
     }
     super.dispose();
   }
@@ -502,22 +665,125 @@ class _EditorState extends State<WritingEditorPage> {
           .toList();
   }
 
+  /// Keystroke path (report item 3-1): no serialisation, no hashing
+  /// of the library, no store write — just timers. The save
+  /// indicator flips to "saving" once per burst, not per keystroke.
   void _scheduleSave() {
-    debounce?.cancel();
-    setState(() => saveState = _SaveState.saving);
-    debounce = Timer(const Duration(milliseconds: 700), _save);
+    userEdited = true;
+    dirtySince ??= DateTime.now();
+    snapshotDirty = true;
+    if (saveState != _SaveState.saving && mounted) {
+      setState(() => saveState = _SaveState.saving);
+    }
+    final waited = DateTime.now().difference(dirtySince!);
+    final draftDelay = waited >= widget.draftMaxWait
+        ? Duration.zero
+        : widget.draftDebounce;
+    draftTimer?.cancel();
+    draftTimer = Timer(draftDelay, _flushDraft);
+    canonicalTimer?.cancel();
+    canonicalTimer = Timer(widget.canonicalDebounce, _save);
+  }
+
+  /// Writes only this record's draft file, bound to the last
+  /// confirmed content.
+  void _flushDraft() {
+    draftTimer?.cancel();
+    if (dirtySince == null) return;
+    _syncEntry();
+    final base = MidadStore.strongChecksumOf({
+      'title': baseTitle,
+      'body': baseBody,
+    });
+    draftStore.write(
+      EditorDraft(
+        recordId: entry.id,
+        title: entry.title,
+        body: entry.body,
+        category: entry.category,
+        tags: List.of(entry.tags),
+        status: entry.status,
+        baseSha256: base.sha256,
+        baseLength: base.length,
+        sessionId: sessionId,
+        at: DateTime.now(),
+      ),
+    );
+    // The draft now covers everything typed so far; a new burst
+    // starts its own max-wait window.
+    dirtySince = null;
+  }
+
+  void _snapshotIfDue({bool onExit = false}) {
+    if (!snapshotDirty) return;
+    final last = lastSnapshotAt;
+    final due =
+        onExit ||
+        last == null ||
+        DateTime.now().difference(last) >= widget.snapshotInterval;
+    if (!due) return;
+    _syncEntry();
+    widget.store.snapshotVersion(
+      'writing',
+      entry.id,
+      entry.toJson(),
+      'autosaveCheckpoint',
+    );
+    lastSnapshotAt = DateTime.now();
+    snapshotDirty = false;
   }
 
   Future<void> _save() async {
+    canonicalTimer?.cancel();
     _syncEntry();
     if (entry.title.trim().isEmpty && entry.body.trim().isEmpty) {
+      // Nothing to save and nothing to recover later.
+      dirtySince = null;
+      draftStore.delete(entry.id);
+      widget.store.clearCheckpoint(entry.id);
       if (mounted) setState(() => saveState = _SaveState.idle);
       return;
     }
     final seq = ++writeSeq;
+    final savedTitle = entry.title;
+    final savedBody = entry.body;
+    final savedCategory = entry.category;
+    final savedTags = entry.tags.join('، ');
+    final savedStatus = entry.status;
+    _snapshotIfDue();
     final ok = await widget.store.autosaveWriting(entry);
+    if (ok) {
+      // Advance the base: later drafts bind to this confirmed
+      // content, and the draft/checkpoint that led here are done
+      // unless the user kept typing during the save.
+      baseTitle = savedTitle;
+      baseBody = savedBody;
+      final stillCurrent =
+          titleCtl.text == savedTitle &&
+          bodyCtl.text == savedBody &&
+          categoryCtl.text.trim() == savedCategory &&
+          tagsCtl.text
+                  .split(RegExp(r'[,،]'))
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .join('، ') ==
+              savedTags &&
+          entry.status == savedStatus;
+      if (stillCurrent) {
+        dirtySince = null;
+        widget.store.clearCheckpoint(entry.id);
+        draftStore.delete(entry.id);
+      } else {
+        _flushDraftSoon();
+      }
+    }
     if (!mounted || seq != writeSeq) return; // older write never wins UI
     setState(() => saveState = ok ? _SaveState.saved : _SaveState.failed);
+  }
+
+  void _flushDraftSoon() {
+    draftTimer?.cancel();
+    draftTimer = Timer(widget.draftDebounce, _flushDraft);
   }
 
   void _wrap(String before, String after) {
@@ -585,6 +851,14 @@ class _EditorState extends State<WritingEditorPage> {
           if (saveState == _SaveState.failed)
             TextButton(onPressed: _save, child: Text(AppStrings.retrySave)),
           MidadIconButton(
+            icon: focusMode
+                ? Icons.fullscreen_exit_outlined
+                : Icons.center_focus_strong_outlined,
+            label: focusMode ? 'إظهار الأدوات' : 'وضع التركيز',
+            selected: focusMode,
+            onPressed: () => setState(() => focusMode = !focusMode),
+          ),
+          MidadIconButton(
             icon: preview ? Icons.edit_outlined : Icons.visibility_outlined,
             label: preview ? AppStrings.editMode : AppStrings.preview,
             onPressed: () => setState(() => preview = !preview),
@@ -593,7 +867,7 @@ class _EditorState extends State<WritingEditorPage> {
       ),
       body: Column(
         children: [
-          if (!preview)
+          if (!preview && !focusMode)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -624,6 +898,51 @@ class _EditorState extends State<WritingEditorPage> {
                     AppStrings.fmtNumbered,
                     () => _linePrefix('1. '),
                   ),
+                  _tool(Icons.attach_file_outlined, 'المرفقات', () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (c) => SafeArea(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: V14(store).attachmentSection(
+                            c,
+                            'writing',
+                            entry.id,
+                            entry.title,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  _tool(Icons.history_outlined, 'سجل الإصدارات', () {
+                    V14(store)
+                        .openHistory(context, 'writing', entry.id, (payload) {
+                          store.snapshotVersion(
+                            'writing',
+                            entry.id,
+                            entry.toJson(),
+                            'preRestoreSnapshot',
+                          );
+                          widget.store.clearCheckpoint(entry.id);
+                          draftStore.delete(entry.id);
+                          titleCtl.text = '${payload['title'] ?? ''}';
+                          bodyCtl.text = '${payload['body'] ?? ''}';
+                          _scheduleSave();
+                        });
+                  }),
+                  _tool(Icons.archive_outlined, 'حزمة تصدير', () {
+                    _syncEntry();
+                    V14(store).exportPackage(
+                      context,
+                      name: 'midad-writing-${entry.id}',
+                      data: {
+                        'writing': entry.toJson(),
+                        'markdown': store.exportWritings([entry]),
+                      },
+                      included: V14(store).forParent('writing', entry.id),
+                    );
+                  }),
                   _tool(Icons.copy_outlined, AppStrings.copy, () {
                     Clipboard.setData(
                       ClipboardData(text: '${titleCtl.text}\n${bodyCtl.text}'),
@@ -700,50 +1019,79 @@ class _EditorState extends State<WritingEditorPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: categoryCtl,
-                    onChanged: (_) => _scheduleSave(),
-                    decoration: InputDecoration(
-                      labelText: AppStrings.writingCategoryField,
-                      hintText: AppStrings.writingCategoryHint,
-                    ),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: AnimatedBuilder(
+              animation: Listenable.merge([titleCtl, bodyCtl]),
+              builder: (context, _) {
+                final words = countWords(bodyCtl.text);
+                final chars = bodyCtl.text.length;
+                return Semantics(
+                  liveRegion: true,
+                  label: '${AppStrings.wordCountLabel(words)}، $chars حرفًا',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.text_fields_outlined,
+                        size: 16,
+                        color: p.muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${AppStrings.wordCountLabel(words)} · $chars حرفًا',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: tagsCtl,
-                    onChanged: (_) => _scheduleSave(),
-                    decoration: InputDecoration(
-                      labelText: AppStrings.tagsField,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                DropdownButton<String>(
-                  value: entry.status,
-                  items: [
-                    DropdownMenuItem(
-                      value: 'draft',
-                      child: Text(AppStrings.statusDraft),
-                    ),
-                    DropdownMenuItem(
-                      value: 'complete',
-                      child: Text(AppStrings.statusComplete),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    setState(() => entry.status = v ?? 'draft');
-                    _scheduleSave();
-                  },
-                ),
-              ],
+                );
+              },
             ),
           ),
+          if (!focusMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: categoryCtl,
+                      onChanged: (_) => _scheduleSave(),
+                      decoration: InputDecoration(
+                        labelText: AppStrings.writingCategoryField,
+                        hintText: AppStrings.writingCategoryHint,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: tagsCtl,
+                      onChanged: (_) => _scheduleSave(),
+                      decoration: InputDecoration(
+                        labelText: AppStrings.tagsField,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  DropdownButton<String>(
+                    value: entry.status,
+                    items: [
+                      DropdownMenuItem(
+                        value: 'draft',
+                        child: Text(AppStrings.statusDraft),
+                      ),
+                      DropdownMenuItem(
+                        value: 'complete',
+                        child: Text(AppStrings.statusComplete),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => entry.status = v ?? 'draft');
+                      _scheduleSave();
+                    },
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -1,29 +1,41 @@
 package com.mustafa.midad
 
 import android.Manifest
-import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.Calendar
+import java.io.File
+import java.io.FileInputStream
 
 /**
  * مداد (Midad) — personal offline library app.
  * Persistence: single JSON in SharedPreferences via "midad/prefs".
  * Reminders: local AlarmManager notifications via "midad/reminders"
  * (opt-in, generic text). No network, no INTERNET permission.
+ * Export (FIX-04): "midad/saf_export" opens the Storage Access
+ * Framework ACTION_CREATE_DOCUMENT picker and streams the chosen
+ * source file to the created document through a fixed-size buffer on
+ * a background thread, so a large attachment or ZIP package is never
+ * loaded into memory. Cancellation and failure are reported
+ * distinctly; a partially written document is deleted best-effort.
  */
 class MainActivity : FlutterActivity() {
+    private var pendingExport: PendingSafExport? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+
+    private class PendingSafExport(
+        val source: File,
+        val sourceLength: Long,
+        val result: MethodChannel.Result
+    )
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val prefs = getSharedPreferences("midad", Context.MODE_PRIVATE)
@@ -32,9 +44,25 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "get" -> result.success(prefs.getString(call.argument<String>("key"), null))
                     "set" -> {
-                        prefs.edit()
+                        val ok = prefs.edit()
                             .putString(call.argument<String>("key"), call.argument<String>("value"))
-                            .apply()
+                            .commit()
+                        result.success(ok)
+                    }
+                    "remove" -> {
+                        // Used by corrupt-copy rotation (review item 2-4)
+                        // to drop copies beyond the newest three.
+                        val ok = prefs.edit()
+                            .remove(call.argument<String>("key"))
+                            .commit()
+                        result.success(ok)
+                    }
+                    "setSecure" -> {
+                        val secure = call.argument<Boolean>("secure") == true
+                        runOnUiThread {
+                            if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -44,141 +72,196 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestPermission" -> {
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        if (Build.VERSION.SDK_INT < 33 ||
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
                             PackageManager.PERMISSION_GRANTED) {
+                            result.success(true)
+                        } else {
+                            pendingNotificationPermissionResult?.success(false)
+                            pendingNotificationPermissionResult = result
                             requestPermissions(
                                 arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
                         }
-                        result.success(true)
+                    }
+                    "hasPermission" -> result.success(
+                        Build.VERSION.SDK_INT < 33 ||
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED)
+                    "openNotificationSettings" -> {
+                        try {
+                            startActivity(Intent(
+                                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            ).putExtra(
+                                android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                            result.success(true)
+                        } catch (_: Exception) { result.success(false) }
                     }
                     "schedule" -> {
                         val items = call.argument<List<Map<String, Any>>>("items") ?: emptyList()
-                        ReminderScheduler.scheduleAll(this, items)
+                        MidadReminderScheduler.scheduleAll(this, items)
                         result.success(true)
                     }
                     else -> result.notImplemented()
                 }
             }
-    }
-}
-
-object ReminderScheduler {
-    const val CHANNEL_ID = "midad_reminders"
-
-    fun scheduleAll(context: Context, items: List<Map<String, Any>>) {
-        val prefs = context.getSharedPreferences("midad", Context.MODE_PRIVATE)
-        val arr = JSONArray()
-        for (item in items) {
-            val obj = JSONObject()
-            obj.put("id", (item["id"] as? Number)?.toInt() ?: 0)
-            obj.put("title", item["title"] as? String ?: "")
-            obj.put("body", item["body"] as? String ?: "")
-            obj.put("hour", (item["hour"] as? Number)?.toInt() ?: 20)
-            obj.put("minute", (item["minute"] as? Number)?.toInt() ?: 0)
-            val days = JSONArray()
-            (item["days"] as? List<*>)?.forEach {
-                days.put((it as? Number)?.toInt() ?: 1)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "midad/saf_export")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "saveFileStreaming" -> startSafExport(
+                        call.argument<String>("sourcePath"),
+                        call.argument<String>("fileName"),
+                        call.argument<String>("mimeType"),
+                        result
+                    )
+                    else -> result.notImplemented()
+                }
             }
-            obj.put("days", days)
-            arr.put(obj)
-        }
-        prefs.edit().putString("midad_reminders", arr.toString()).apply()
-        // Cancel previous alarms (ids 1..4) then schedule current set.
-        for (id in 1..4) cancel(context, id)
-        for (i in 0 until arr.length()) scheduleOne(context, arr.getJSONObject(i))
     }
 
-    fun rescheduleFromPrefs(context: Context) {
-        val raw = context.getSharedPreferences("midad", Context.MODE_PRIVATE)
-            .getString("midad_reminders", null) ?: return
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) scheduleOne(context, arr.getJSONObject(i))
-        } catch (_: Exception) {
-        }
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 7001) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        pendingNotificationPermissionResult?.success(granted)
+        pendingNotificationPermissionResult = null
     }
 
-    private fun pendingIntent(context: Context, obj: JSONObject): PendingIntent {
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra("id", obj.optInt("id"))
-            putExtra("title", obj.optString("title"))
-            putExtra("body", obj.optString("body"))
-        }
-        return PendingIntent.getBroadcast(
-            context, obj.optInt("id"), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
-
-    private fun cancel(context: Context, id: Int) {
-        val intent = Intent(context, ReminderReceiver::class.java)
-        val pi = PendingIntent.getBroadcast(
-            context, id, intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
-        if (pi != null) {
-            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi)
-            pi.cancel()
-        }
-    }
-
-    private fun scheduleOne(context: Context, obj: JSONObject) {
-        val days = obj.optJSONArray("days") ?: JSONArray()
-        val allowed = mutableSetOf<Int>()
-        for (i in 0 until days.length()) allowed.add(days.optInt(i)) // 1=Mon..7=Sun
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.HOUR_OF_DAY, obj.optInt("hour", 20))
-        cal.set(Calendar.MINUTE, obj.optInt("minute", 0))
-        cal.set(Calendar.SECOND, 0)
-        // Advance to the next allowed day/time.
-        var guard = 0
-        while (guard++ < 8) {
-            val dow = cal.get(Calendar.DAY_OF_WEEK) // 1=Sun..7=Sat
-            val iso = if (dow == Calendar.SUNDAY) 7 else dow - 1
-            if (cal.timeInMillis > System.currentTimeMillis() &&
-                (allowed.isEmpty() || allowed.contains(iso))) break
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-        }
-        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        // Inexact alarm: no SCHEDULE_EXACT_ALARM permission needed.
-        am.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent(context, obj))
-    }
-}
-
-class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            ReminderScheduler.rescheduleFromPrefs(context)
+    /**
+     * Validates the source before any document is created, then opens
+     * the system CreateDocument picker. Only one export may be pending
+     * at a time; a second request fails honestly instead of queueing
+     * behind a picker the user cannot see.
+     */
+    private fun startSafExport(
+        sourcePath: String?,
+        fileName: String?,
+        mimeType: String?,
+        result: MethodChannel.Result
+    ) {
+        if (pendingExport != null) {
+            result.error("busy", "Another export is already in progress.", null)
             return
         }
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE)
-            as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(
-                NotificationChannel(
-                    ReminderScheduler.CHANNEL_ID, "مداد",
-                    NotificationManager.IMPORTANCE_DEFAULT))
+        val source = sourcePath?.let { File(it) }
+        if (source == null || !source.isFile || !source.canRead()) {
+            result.error("source_missing", "Source file is missing or unreadable.", null)
+            return
         }
-        val open = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val safeName = (fileName ?: source.name)
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .trim()
+            .ifEmpty { source.name }
+        val safeMime = mimeType?.trim()?.takeIf { it.contains('/') }
+            ?: "application/octet-stream"
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = safeMime
+            putExtra(Intent.EXTRA_TITLE, safeName)
         }
-        val pi = PendingIntent.getActivity(
-            context, intent.getIntExtra("id", 0), open,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            android.app.Notification.Builder(context, ReminderScheduler.CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION") android.app.Notification.Builder(context)
+        pendingExport = PendingSafExport(source, source.length(), result)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, SAF_EXPORT_REQUEST_CODE)
+        } catch (_: Exception) {
+            pendingExport = null
+            result.error("picker_unavailable", "No document picker is available.", null)
         }
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(intent.getStringExtra("title") ?: "مداد")
-            .setContentText(intent.getStringExtra("body") ?: "")
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(intent.getIntExtra("id", 0), notification)
-        // Schedule the next occurrence.
-        ReminderScheduler.rescheduleFromPrefs(context)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != SAF_EXPORT_REQUEST_CODE) return
+        val pending = pendingExport ?: return
+        pendingExport = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            // The user dismissed the picker: nothing was created or
+            // written, and the source is untouched.
+            pending.result.success(mapOf("status" to "cancelled"))
+            return
+        }
+        // Copy off the UI thread through a fixed 64 KiB buffer: memory
+        // use is bounded no matter how large the source is.
+        Thread { copyToDocument(pending, uri) }.start()
+    }
+
+    private fun copyToDocument(pending: PendingSafExport, uri: Uri) {
+        var copied = 0L
+        try {
+            val output = try {
+                contentResolver.openOutputStream(uri, "wt")
+            } catch (_: Exception) {
+                contentResolver.openOutputStream(uri, "w")
+            } ?: throw IllegalStateException("Destination is not writable.")
+            FileInputStream(pending.source).use { input ->
+                output.use { out ->
+                    val buffer = ByteArray(SAF_COPY_BUFFER_BYTES)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        copied += read
+                    }
+                    out.flush()
+                }
+            }
+            if (copied != pending.sourceLength ||
+                pending.source.length() != pending.sourceLength) {
+                throw IllegalStateException("Source changed during export.")
+            }
+            val displayName = queryDisplayName(uri) ?: pending.source.name
+            runOnUiThread {
+                pending.result.success(
+                    mapOf(
+                        "status" to "saved",
+                        "displayName" to displayName,
+                        "bytesCopied" to copied
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // Never leave a truncated document behind pretending to be
+            // the export: delete it best-effort and say honestly
+            // whether that cleanup succeeded.
+            val deleted = try {
+                DocumentsContract.deleteDocument(contentResolver, uri)
+            } catch (_: Exception) {
+                false
+            }
+            runOnUiThread {
+                pending.result.error(
+                    "copy_failed",
+                    e.message ?: "Export copy failed.",
+                    mapOf("partialMayRemain" to !deleted)
+                )
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    companion object {
+        private const val SAF_EXPORT_REQUEST_CODE = 7101
+        private const val SAF_COPY_BUFFER_BYTES = 64 * 1024
     }
 }
+

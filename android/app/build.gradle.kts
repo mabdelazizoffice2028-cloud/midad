@@ -6,6 +6,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keyPropsFile = rootProject.file("key.properties")
+
 android {
     namespace = "com.mustafa.midad"
     compileSdk = flutter.compileSdkVersion
@@ -17,31 +19,57 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.mustafa.midad"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Review item 2-1: ship exactly the ABIs the Flutter engine is
+        // built for (32-bit ARM and 64-bit ARM, see build-apk.yml).
+        // Without this, plugin libraries for other ABIs made the APK
+        // installable on devices where it then crashed on launch.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     signingConfigs {
         create("release") {
-            val keyPropsFile = rootProject.file("key.properties")
             if (keyPropsFile.exists()) {
                 val props = Properties(); props.load(FileInputStream(keyPropsFile))
-                storeFile = file(props["storeFile"] as String); storePassword = props["storePassword"] as String
+                storeFile = rootProject.file(props["storeFile"] as String); storePassword = props["storePassword"] as String
                 keyAlias = props["keyAlias"] as String; keyPassword = props["keyPassword"] as String
             }
         }
     }
-    buildTypes { release { signingConfig = if (rootProject.file("key.properties").exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug"); isMinifyEnabled = true; isShrinkResources = true } }
+    buildTypes {
+        release {
+            // Never fall back to the debug key: a release build without
+            // key.properties fails below instead of producing an APK
+            // signed with the wrong identity.
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+        }
+    }
+}
+
+// Fail any release packaging task when the release signing key is not
+// configured, with a clear message. Debug builds are unaffected.
+gradle.taskGraph.whenReady {
+    val releaseTask = allTasks.any { task ->
+        val name = task.name.lowercase()
+        name.contains("release") &&
+            (name.startsWith("assemble") || name.startsWith("bundle") ||
+                name.startsWith("package") || name.startsWith("sign"))
+    }
+    if (releaseTask && !keyPropsFile.exists()) {
+        throw GradleException(
+            "android/key.properties is missing: refusing to build a release " +
+                "signed with the debug key. Restore the Midad release " +
+                "keystore and key.properties first."
+        )
+    }
 }
 
 kotlin {

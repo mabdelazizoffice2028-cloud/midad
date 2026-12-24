@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: the same open book as the legacy icon,
+     drawn inside the 66dp safe zone of the 108dp canvas, in the
+     existing brown/gold/blue identity colours. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- left page -->
+    <path
+        android:fillColor="#FFFAF0"
+        android:strokeColor="#6B4A2B"
+        android:strokeWidth="2.4"
+        android:pathData="M54,34 L34,29 L34,76 L54,81 Z" />
+    <!-- right page -->
+    <path
+        android:fillColor="#FFFAF0"
+        android:strokeColor="#6B4A2B"
+        android:strokeWidth="2.4"
+        android:pathData="M54,34 L74,29 L74,76 L54,81 Z" />
+    <!-- spine -->
+    <path
+        android:fillColor="#33526B"
+        android:pathData="M52.6,34 L55.4,34 L55.4,81 L52.6,81 Z" />
+    <!-- text lines, gold -->
+    <path
+        android:strokeColor="#B58324"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M39,42 L49,44.4 M39,50 L49,52.4 M39,58 L49,60.4 M39,66 L49,68.4" />
+    <path
+        android:strokeColor="#B58324"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M59,44.4 L69,42 M59,52.4 L69,50 M59,60.4 L69,58 M59,68.4 L69,66" />
+    <!-- bookmark ribbon -->
+    <path
+        android:fillColor="#6B4A2B"
+        android:pathData="M54,24 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+</vector>

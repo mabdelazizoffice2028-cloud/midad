@@ -27,14 +27,24 @@ class AppTypography {
           fontWeight: w,
           height: h,
         );
+    // Every Material slot is defined, all in Amiri on the same
+    // 32/26/22/18/16/14/12 scale, so no widget ever falls back to a
+    // platform default face or size. Headings take the heading colour,
+    // body the text colour, small/labels the muted colour where they
+    // are metadata.
     return TextTheme(
       displayLarge: st(display, p.heading, w: FontWeight.bold, h: 1.4),
+      displayMedium: st(display, p.heading, w: FontWeight.bold, h: 1.4),
+      displaySmall: st(pageHeading, p.heading, w: FontWeight.bold, h: 1.45),
+      headlineLarge: st(pageHeading, p.heading, w: FontWeight.bold, h: 1.45),
       headlineMedium: st(pageHeading, p.heading, w: FontWeight.bold, h: 1.45),
+      headlineSmall: st(sectionHeading, p.heading, w: FontWeight.bold, h: 1.5),
       titleLarge: st(sectionHeading, p.heading, w: FontWeight.bold, h: 1.5),
       titleMedium: st(cardTitle, p.heading, w: FontWeight.bold, h: 1.55),
-      bodyLarge: st(primary, p.text, h: 1.65),
-      bodyMedium: st(primary, p.text),
-      bodySmall: st(secondary, p.muted),
+      titleSmall: st(primary, p.heading, w: FontWeight.bold, h: 1.5),
+      bodyLarge: st(cardTitle, p.text, h: 1.7),
+      bodyMedium: st(primary, p.text, h: 1.65),
+      bodySmall: st(secondary, p.muted, h: 1.6),
       labelLarge: st(primary, p.text, w: FontWeight.bold, h: 1.4),
       labelMedium: st(secondary, p.text, h: 1.4),
       labelSmall: st(metadata, p.muted, h: 1.4),

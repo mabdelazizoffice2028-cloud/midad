@@ -15,6 +15,7 @@ class BookCard extends StatelessWidget {
   final double progress;
   final int coverColor;
   final bool favorite;
+  final Widget? cover;
   final VoidCallback? onTap;
   const BookCard({
     super.key,
@@ -24,6 +25,7 @@ class BookCard extends StatelessWidget {
     this.progress = 0,
     this.coverColor = 0,
     this.favorite = false,
+    this.cover,
     this.onTap,
   });
   @override
@@ -35,11 +37,9 @@ class BookCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: BookCover(
-              title: title,
-              author: author,
-              colorIndex: coverColor,
-            ),
+            child:
+                cover ??
+                BookCover(title: title, author: author, colorIndex: coverColor),
           ),
           const SizedBox(height: 10),
           Row(
@@ -49,12 +49,7 @@ class BookCard extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.bold,
-                    color: p.heading,
-                    height: 1.4,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               if (favorite) Icon(Icons.favorite, size: 18, color: p.primary),
@@ -65,19 +60,13 @@ class BookCard extends StatelessWidget {
               author,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: p.muted),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           const SizedBox(height: 6),
           StatusChip(label: statusLabel),
           if (progress > 0) ...[
             const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(99),
-              backgroundColor: p.softSurface,
-              color: p.primary,
-            ),
+            MidadProgressBar(value: progress, minHeight: 6),
           ],
         ],
       ),
@@ -116,10 +105,7 @@ class QuoteCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 '— $author${source.isEmpty ? '' : '، $source'}${page > 0 ? '، ص $page' : ''}',
-                style: TextStyle(
-                  color: p.muted,
-                  fontSize: AppTypography.secondary,
-                ),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
         ],
@@ -143,7 +129,6 @@ class WritingCard extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return BaseCard(
       onTap: onTap,
       child: Column(
@@ -153,11 +138,7 @@ class WritingCard extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: AppTypography.cardTitle,
-              fontWeight: FontWeight.bold,
-              color: p.heading,
-            ),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           if (excerpt.isNotEmpty)
             Padding(
@@ -166,7 +147,7 @@ class WritingCard extends StatelessWidget {
                 excerpt,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: p.text, height: 1.6),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
           const SizedBox(height: 8),
@@ -181,13 +162,7 @@ class WritingCard extends StatelessWidget {
                     : AppStrings.statusComplete,
               ),
               if (dateLabel.isNotEmpty)
-                Text(
-                  dateLabel,
-                  style: TextStyle(
-                    color: p.muted,
-                    fontSize: AppTypography.metadata,
-                  ),
-                ),
+                Text(dateLabel, style: Theme.of(context).textTheme.labelSmall),
             ],
           ),
         ],
@@ -225,11 +200,7 @@ class SalonCard extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.bold,
-                    color: p.heading,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
             ],
@@ -241,7 +212,7 @@ class SalonCard extends StatelessWidget {
                 excerpt,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: p.text, height: 1.6),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
           const SizedBox(height: 8),
@@ -251,13 +222,7 @@ class SalonCard extends StatelessWidget {
               CategoryChip(label: typeLabel),
               if (statusLabel.isNotEmpty) StatusChip(label: statusLabel),
               if (dateLabel.isNotEmpty)
-                Text(
-                  dateLabel,
-                  style: TextStyle(
-                    color: p.muted,
-                    fontSize: AppTypography.metadata,
-                  ),
-                ),
+                Text(dateLabel, style: Theme.of(context).textTheme.labelSmall),
             ],
           ),
         ],
@@ -289,14 +254,7 @@ class DashboardCard extends StatelessWidget {
                 Icon(icon, color: p.primary, size: 20),
                 const SizedBox(width: 8),
               ],
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: AppTypography.cardTitle,
-                  fontWeight: FontWeight.bold,
-                  color: p.heading,
-                ),
-              ),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
             ],
           ),
           const SizedBox(height: 10),
@@ -327,21 +285,11 @@ class StatisticCard extends StatelessWidget {
           children: [
             Icon(icon, color: p.primary, size: 22),
             const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: AppTypography.sectionHeading,
-                fontWeight: FontWeight.bold,
-                color: p.heading,
-              ),
-            ),
+            Text(value, style: Theme.of(context).textTheme.titleLarge),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: p.muted,
-                fontSize: AppTypography.secondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),

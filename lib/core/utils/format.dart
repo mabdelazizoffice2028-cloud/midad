@@ -61,3 +61,15 @@ bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
 DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// Word count for the writing editor and the EPUB chapter footer.
+/// Markdown markers and punctuation-only tokens are not words; Arabic
+/// and Western digits count as words when they stand alone.
+int countWords(String text) {
+  if (text.trim().isEmpty) return 0;
+  final cleaned = text.replaceAll(RegExp(r'[#>*_`~\-]+'), ' ');
+  return cleaned
+      .split(RegExp(r'\s+'))
+      .where((token) => RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(token))
+      .length;
+}

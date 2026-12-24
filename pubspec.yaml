@@ -1,19 +1,28 @@
 name: midad
 description: "مداد — مكتبة شخصية وسجل قراءة واقتباسات ودفتر كتابة، يعمل دون إنترنت"
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.3.0+5
 
 environment:
   sdk: ^3.14.3
 
 # Persistence uses a small Android platform channel (SharedPreferences).
-# Single runtime dependency: pointycastle, only for optional AES-256-GCM
-# backup encryption + PIN hashing (BRD 11.2/12.2). No network use.
+# Runtime dependencies are local-only (pointycastle for optional
+# AES-256-GCM backup encryption + PIN hashing, BRD 11.2/12.2; pdfrx,
+# archive, xml, html, crypto, path_provider, file_picker for the BRD
+# v1.4 reader/asset features). No network use.
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
   pointycastle: ^3.9.1
+  pdfrx: ^2.13.1
+  archive: ^4.7.1
+  xml: ^7.2.0
+  html: ^0.15.7
+  crypto: ^3.0.8
+  path_provider: ^2.1.7
+  file_picker: ^11.0.3
 
 dev_dependencies:
   flutter_test:

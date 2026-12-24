@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
-import '../../theme/app_typography.dart';
+import '../../theme/app_spacing.dart';
 
 /// Page (26) / Section (22) / Compact (18) headers (BRD §3.7).
 class PageHeader extends StatelessWidget {
@@ -10,23 +10,18 @@ class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.description});
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: AppTypography.pageHeading,
-              fontWeight: FontWeight.bold,
-              color: p.heading,
-              height: 1.45,
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: textTheme.headlineMedium),
           ),
           if (description != null)
-            Text(description!, style: TextStyle(color: p.muted, height: 1.6)),
+            Text(description!, style: textTheme.bodySmall),
         ],
       ),
     );
@@ -42,21 +37,22 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        AppSpacing.xl,
+        AppSpacing.xs,
+        AppSpacing.sm + 2,
+      ),
       child: Row(
         children: [
           if (icon != null) ...[
             Icon(icon, size: 22, color: p.primary),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: AppTypography.sectionHeading,
-                fontWeight: FontWeight.bold,
-                color: p.heading,
-              ),
+            child: Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
           ?action,
@@ -71,14 +67,15 @@ class CompactHeader extends StatelessWidget {
   const CompactHeader({super.key, required this.title});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
-    child: Text(
-      title,
-      style: TextStyle(
-        fontSize: AppTypography.cardTitle,
-        fontWeight: FontWeight.bold,
-        color: context.palette.heading,
-      ),
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.xs,
+      AppSpacing.md + 2,
+      AppSpacing.xs,
+      AppSpacing.sm,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     ),
   );
 }

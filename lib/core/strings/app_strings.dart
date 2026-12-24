@@ -205,24 +205,30 @@ class AppStrings {
   static const versionLabel = 'الإصدار';
   static const privacyLabel = 'الخصوصية';
   static const privacyBody =
-      'كل بياناتك على هذا الجهاز فقط. لا إنترنت، لا حسابات، لا تتبّع.';
+      'كل بياناتك على هذا الجهاز فقط. لا إنترنت، لا حسابات، لا تتبّع، '
+      'والنسخ الاحتياطي التلقائي لأندرويد مغلق؛ لا تخرج نسخة من الجهاز '
+      'إلا في ملف تختار مكانه بنفسك.';
   static const libraryInNumbers = 'مكتبتي بالأرقام';
   static const booksLabel = 'الكتب';
   static const sessionsLabel = 'جلسات القراءة';
   static const quotesLabel = 'الاقتباسات';
   static const writingsLabel = 'النصوص والومضات';
   static const backupSection = 'النسخة الاحتياطية';
-  static const copyBackup = 'نسخ نسخة احتياطية (JSON)';
+  static const copyBackup = 'حفظ نسخة احتياطية في ملف (JSON)';
   static const copyBackupHint =
-      'انسخها والصقها في ملف أو رسالة لحفظها خارج الجهاز';
+      'اختر مكان الملف بنفسك؛ لا تُنسخ النسخة إلى الحافظة';
   static const viewBackup = 'عرض النسخة الاحتياطية';
-  static const backupCopied = 'نُسخت النسخة الاحتياطية';
+  static const backupCopied = 'حُفظت النسخة الاحتياطية في ملف';
+  static const backupSaveCancelled = 'أُلغي حفظ النسخة الاحتياطية';
+  static const backupSaveFailed = 'تعذّر حفظ النسخة الاحتياطية في ملف';
   static const restoreBackup = 'استعادة من نسخة احتياطية';
-  static const restoreBackupHint = 'الصق نص JSON؛ سيحلّ محلّ البيانات الحالية';
+  static const restoreBackupHint =
+      'اختر ملف نسخة مداد؛ سيحلّ محلّ البيانات الحالية بعد التحقق';
   static const restoreBackupTitle = 'استعادة نسخة احتياطية';
   static const restoreAction = 'استعد';
   static const restoreDone = 'استُعيدت النسخة الاحتياطية';
-  static const restoreInvalid = 'النص الملصق ليس نسخة صالحة';
+  static const restoreInvalid = 'الملف المختار ليس نسخة مداد صالحة';
+  static const restoreFileUnreadable = 'تعذّرت قراءة ملف النسخة المختار';
   static const dangerZone = 'منطقة الحذر';
   static const wipeAll = 'مسح كل البيانات';
   static const wipeAllHint = 'يعود التطبيق كما كان أول مرة';
@@ -251,8 +257,32 @@ class AppStrings {
   static const latestBooks = 'أحدث كتب المكتبة';
   static const continueReading = 'أكمل القراءة';
   static const loadWarning =
-      'تعذّرت قراءة البيانات المحفوظة، فبدأ التطبيق من جديد. '
-      'النسخة القديمة محفوظة جانبًا ولم تُمسح.';
+      'البيانات المحفوظة تالفة أو لا تطابق بصمة التحقق. حُفظت نسخة منها '
+      'جانبًا ولم تُكتب فوقها بيانات جديدة. صدّر النسخة التالفة من '
+      'الإعدادات، ثم استعد نسخة صالحة أو اختر البدء من جديد صراحة؛ '
+      'لن تُحفظ تعديلات جديدة قبل ذلك.';
+  static const loadFailedTitle = 'تعذّرت قراءة بيانات مداد';
+  static const loadFailedBody =
+      'حدث خطأ أثناء قراءة البيانات المحفوظة، لذلك لم يبدأ مداد من '
+      'جديد ولم يكتب فوق بياناتك. أعد المحاولة؛ وإن تكرر الخطأ أعد '
+      'تشغيل الجهاز ثم حاول مرة أخرى.';
+  static const retryLoad = 'إعادة المحاولة';
+  static const corruptBackupsTitle = 'نسخ البيانات التالفة المحفوظة';
+  static const corruptBackupsHint =
+      'يحتفظ مداد بآخر 3 نسخ تالفة بتاريخها لتصديرها وفحصها، '
+      'ولا يكتب فوقها بصمت.';
+  static const exportCorruptBackup = 'تصدير النسخة التالفة';
+  static String corruptBackupLabel(String date, int bytes) =>
+      'نسخة تالفة · $date · $bytes بايت';
+  static const corruptExported = 'حُفظت النسخة التالفة في ملف';
+  static const corruptExportFailed = 'تعذّر تصدير النسخة التالفة';
+  static const startFreshAfterCorrupt = 'البدء من جديد بعد حفظ النسخة التالفة';
+  static const startFreshAfterCorruptBody =
+      'سيبدأ مداد ببيانات جديدة ويكتب فوق موضع البيانات التالفة الحالي، '
+      'لكن النسخ التالفة المحفوظة جانبًا ستبقى قابلة للتصدير. '
+      'الأفضل تصديرها أولًا.';
+  static const startFreshDone =
+      'بدأ مداد من جديد، وبقيت النسخة التالفة محفوظة جانبًا';
   static const saveFailedWarning =
       'تنبيه: تعذّر الحفظ على الجهاز. خذ نسخة احتياطية من الإعدادات.';
   static const undo = 'تراجع';
@@ -504,7 +534,7 @@ class AppStrings {
   static const backupPassword = 'كلمة مرور النسخة';
   static const backupPasswordWarn =
       'إن نسيت كلمة المرور فلن يمكن استعادة النسخة المشفرة.';
-  static const copyEncryptedBackup = 'نسخ النسخة المشفرة';
+  static const copyEncryptedBackup = 'حفظ النسخة المشفرة في ملف';
   static const restoreEncrypted = 'استعادة نسخة مشفرة';
   static const wrongPassword = 'كلمة المرور غير صحيحة أو النسخة تالفة.';
   static const exportQuotesMd = 'تصدير الاقتباسات Markdown';
@@ -517,7 +547,20 @@ class AppStrings {
   static const setPin = 'تعيين الرقم السري';
   static const changePin = 'تغيير الرقم السري';
   static const removePin = 'إزالة القفل';
-  static const pinField = 'الرقم السري (٤ أرقام على الأقل)';
+  static const pinField = 'الرقم السري (6 أرقام على الأقل)';
+  static const pinTooShort = 'اختر رقمًا سريًا من 6 أرقام على الأقل.';
+  static const pinRecoveryNote =
+      'احفظ الرقم السري جيدًا: لا توجد طريقة لاسترداده داخل مداد إن نسيته، '
+      'ولن يفتح التطبيق من شاشة القفل بدونه. خذ نسخة احتياطية في ملف خارج '
+      'الجهاز قبل تفعيل القفل؛ فهي طريق الرجوع الوحيد بعد مسح بيانات '
+      'التطبيق أو إعادة تثبيته. القفل يحمي واجهة التطبيق، لكن بيانات '
+      'مداد على الجهاز ليست مشفرة بهذا الرقم.';
+  static const pinForgotNote =
+      'إن نسيت الرقم السري فلا يمكن استرداده من داخل مداد. '
+      'استخدم نسخة احتياطية محفوظة خارج الجهاز بعد مسح بيانات التطبيق '
+      'أو إعادة تثبيته.';
+  static String pinLockedWait(int seconds) =>
+      'محاولات خاطئة كثيرة. انتظر $seconds ثانية ثم حاول مرة أخرى.';
   static const pinConfirm = 'تأكيد الرقم السري';
   static const pinMismatch = 'الرقمان غير متطابقين.';
   static const pinWrong = 'الرقم السري غير صحيح.';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/widgets/common.dart';
 import '../../data/repositories/midad_store.dart';
 import '../home/home_screen.dart';
@@ -12,11 +13,14 @@ import '../settings/settings_screen.dart';
 import '../writing/writing_screen.dart';
 
 /// Exactly four primary destinations (BRD §4). Search and Settings are
-/// header actions only. IndexedStack preserves each section's state;
+/// header actions only. All sections stay mounted, preserving state;
 /// reselecting the active destination does not reset it.
 class AppShell extends StatefulWidget {
   final MidadStore store;
-  const AppShell({super.key, required this.store});
+
+  /// Injectable for deterministic golden tests; defaults to now.
+  final DateTime Function()? clock;
+  const AppShell({super.key, required this.store, this.clock});
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -100,13 +104,49 @@ class _AppShellState extends State<AppShell> {
                       ],
                     ),
                   Expanded(
-                    child: IndexedStack(
-                      index: index,
+                    // All four destinations stay mounted (state and scroll
+                    // position preserved, exactly like IndexedStack) but
+                    // switching cross-fades instead of hard-cutting.
+                    // Inactive pages ignore touches and semantics.
+                    child: Stack(
                       children: [
-                        HomeScreen(store: store, goTo: goTo),
-                        LibraryScreen(store: store),
-                        WritingScreen(store: store),
-                        SalonScreen(store: store),
+                        for (final (i, page) in [
+                          HomeScreen(
+                            store: store,
+                            goTo: goTo,
+                            clock: widget.clock,
+                          ),
+                          LibraryScreen(store: store),
+                          WritingScreen(store: store),
+                          SalonScreen(store: store),
+                        ].indexed)
+                          Positioned.fill(
+                            // Offstage + TickerMode keep hidden pages out
+                            // of finders/semantics and pause their
+                            // animations; the incoming page fades in.
+                            child: Offstage(
+                              offstage: i != index,
+                              child: TickerMode(
+                                enabled: i == index,
+                                child: IgnorePointer(
+                                  ignoring: i != index,
+                                  child: ExcludeSemantics(
+                                    excluding: i != index,
+                                    child: AnimatedOpacity(
+                                      opacity: i == index ? 1 : 0,
+                                      duration: AppMotion.duration(
+                                        context,
+                                        store.prefs.reducedMotion,
+                                        AppMotion.fast,
+                                      ),
+                                      curve: AppMotion.curve,
+                                      child: page,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

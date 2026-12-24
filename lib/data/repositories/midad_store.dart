@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/services.dart';
 
 import '../../core/config/app_config.dart';
@@ -8,8 +11,44 @@ import '../../core/strings/app_strings.dart';
 import '../../core/utils/format.dart';
 import '../models/models.dart';
 import '../security/backup_crypto.dart';
+import '../security/pin_attempts.dart';
 
-/// Local, offline persistence (schema 3). Single JSON document in Android
+/// One preserved copy of data that failed validation on load (review
+/// item 2-4). The raw text stays in SharedPreferences under [key] (or in
+/// memory in tests) until the owner exports it from Settings.
+class CorruptBackupInfo {
+  final String key;
+  final DateTime? savedAt;
+  final int bytes;
+  final String sha256;
+  const CorruptBackupInfo({
+    required this.key,
+    required this.savedAt,
+    required this.bytes,
+    required this.sha256,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'savedAt': savedAt?.toIso8601String(),
+    'bytes': bytes,
+    'sha256': sha256,
+  };
+
+  static CorruptBackupInfo? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final key = raw['key'];
+    if (key is! String || key.isEmpty) return null;
+    return CorruptBackupInfo(
+      key: key,
+      savedAt: DateTime.tryParse('${raw['savedAt'] ?? ''}'),
+      bytes: raw['bytes'] is num ? (raw['bytes'] as num).toInt() : 0,
+      sha256: '${raw['sha256'] ?? ''}',
+    );
+  }
+}
+
+/// Local, offline persistence (schema 4). Single JSON document in Android
 /// SharedPreferences via channel `midad/prefs`; no INTERNET permission.
 class MidadStore extends ChangeNotifier {
   MidadStore({this.useChannel = true});
@@ -17,12 +56,53 @@ class MidadStore extends ChangeNotifier {
   static const MethodChannel _channel = MethodChannel('midad/prefs');
   static const String _key = 'midad_data_v1';
   static const String _safetyKey = 'midad_safety_backup';
-  static const int schemaVersion = 3;
+  static const String _corruptLegacyKey = '${_key}_corrupt_backup';
+  static const String _corruptIndexKey = '${_key}_corrupt_index';
+  static const int maxCorruptBackups = 3;
+  static const String _pinAttemptsKey = 'midad_pin_failed_attempts';
+  static const String _pinLockedUntilKey = 'midad_pin_locked_until_ms';
+  static const int schemaVersion = 4;
+  static const String backupFormat = 'midad-backup';
+  static const int backupFormatVersion = 2;
 
   bool loaded = false;
   bool saveFailed = false;
+
+  /// Last persistence failure, kept until a write succeeds so the UI can
+  /// surface *why* saving failed instead of only that it did (FIX-05).
+  Object? lastSaveError;
   String? loadWarning;
   bool hadExistingData = false;
+
+  /// True when reading the saved document itself failed (review item
+  /// 2-3). This is never treated as a first launch: nothing is seeded
+  /// or saved, and the UI offers a retry instead of the library.
+  bool loadFailed = false;
+  Object? loadError;
+
+  /// True while saving is forbidden because the on-disk document is
+  /// corrupt/unreadable and must not be overwritten (items 2-3/2-4).
+  /// Cleared only by a successful restore or by the owner explicitly
+  /// choosing to start fresh after the corrupt copy was preserved.
+  bool persistenceBlocked = false;
+  bool corruptDataPreserved = false;
+  List<CorruptBackupInfo> corruptBackups = [];
+  final Map<String, String> _corruptRawCache = {};
+
+  /// Consecutive wrong PIN entries and the escalating wait they caused
+  /// (item 3-5). Kept in separate preference keys, outside the backup
+  /// payload, so restoring an old backup cannot reset the delay and a
+  /// restart cannot clear it.
+  int pinFailedAttempts = 0;
+  DateTime? pinLockedUntil;
+
+  Duration pinWaitRemaining([DateTime? now]) {
+    final until = pinLockedUntil;
+    if (until == null) return Duration.zero;
+    final remaining = until.difference(now ?? DateTime.now());
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
   String? lastSafetyBackup;
   MidadPreferences prefs = MidadPreferences();
   final List<Book> books = [];
@@ -33,46 +113,315 @@ class MidadStore extends ChangeNotifier {
   final List<QuickIdea> ideas = [];
   final List<SalonSession> salonDrafts = [];
   final List<DeletedItem> deletedItems = [];
+  final List<Map<String, dynamic>> assets = [];
+  final List<Map<String, dynamic>> assetLinks = [];
+  final List<Map<String, dynamic>> contentVersions = [];
+  final List<Map<String, dynamic>> draftCheckpoints = [];
+  final List<Map<String, dynamic>> diagnostics = [];
+  final List<Map<String, dynamic>> operations = [];
 
   // ---------- lifecycle ----------
   Future<void> load() async {
+    loadFailed = false;
+    loadError = null;
     String? raw;
     if (useChannel) {
       try {
         raw = await _channel.invokeMethod<String>('get', {'key': _key});
-      } catch (_) {
-        raw = null;
+      } catch (error) {
+        // Item 2-3: a failed read is not a first launch. Seed nothing,
+        // save nothing; the UI shows a retry screen over everything.
+        loadFailed = true;
+        loadError = error;
+        persistenceBlocked = true;
+        loaded = false;
+        notifyListeners();
+        return;
       }
     }
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is! Map<String, dynamic> || !_looksLikeMidad(decoded)) {
-          throw const FormatException('not midad data');
-        }
+    if (raw == null) {
+      // Genuinely no saved document: first launch.
+      persistenceBlocked = false;
+      corruptDataPreserved = false;
+      loadWarning = null;
+      _seed();
+      await _save();
+    } else {
+      // Item 2-4: validate exactly like a restore, including the
+      // checksum, before trusting the saved document. Legacy documents
+      // without a checksum, and legacy payload shapes, still load.
+      final decoded = raw.isEmpty ? null : _decodeValidBackup(raw);
+      if (decoded == null) {
+        await _preserveCorrupt(raw);
+        corruptDataPreserved = true;
+        persistenceBlocked = true;
+        loadWarning = AppStrings.loadWarning;
+        _seed();
+        // Deliberately no _save(): the corrupt document stays on disk,
+        // preserved above, until the owner restores a valid backup or
+        // explicitly starts fresh from Settings.
+      } else {
+        persistenceBlocked = false;
+        corruptDataPreserved = false;
+        loadWarning = null;
         _applyJson(decoded);
         hadExistingData = true;
         // Existing users are never forced through onboarding (BRD §14.4).
         if (!prefs.onboardingDone) prefs.onboardingDone = true;
+        final deletedBeforePurge = deletedItems.length;
         purgeExpiredDeleted(notify: false);
-      } catch (_) {
-        loadWarning = AppStrings.loadWarning;
-        if (useChannel) {
-          try {
-            await _channel.invokeMethod('set', {
-              'key': '${_key}_corrupt_backup',
-              'value': raw,
-            });
-          } catch (_) {}
+        if (deletedItems.length != deletedBeforePurge) {
+          // Persist the purge instead of leaving disk and memory diverged
+          // until some unrelated later change happens to save (FIX-05).
+          await _save();
         }
-        _seed();
       }
-    } else {
-      _seed();
-      await _save();
     }
+    await _loadAuxiliaryState();
     loaded = true;
     notifyListeners();
+  }
+
+  /// Corrupt-copy index and PIN attempt state. A failure here never
+  /// discards the main document; for the PIN it fails closed with the
+  /// first delay when a lock is configured.
+  Future<void> _loadAuxiliaryState() async {
+    if (!useChannel) return;
+    try {
+      final indexRaw = corruptBackups.isNotEmpty
+          ? null
+          : await _channel.invokeMethod<String>('get', {
+              'key': _corruptIndexKey,
+            });
+      if (indexRaw != null && indexRaw.isNotEmpty) {
+        final decoded = jsonDecode(indexRaw);
+        if (decoded is List) {
+          corruptBackups = decoded
+              .map(CorruptBackupInfo.fromJson)
+              .whereType<CorruptBackupInfo>()
+              .take(maxCorruptBackups)
+              .toList();
+        }
+      }
+    } catch (_) {
+      // Keep whatever _preserveCorrupt already recorded in memory.
+    }
+    if (corruptBackups.isEmpty) {
+      // Surface a legacy single-slot copy from older builds even when
+      // the current document is healthy, so it stays exportable.
+      try {
+        final legacy = await _channel.invokeMethod<String>('get', {
+          'key': _corruptLegacyKey,
+        });
+        if (legacy != null && legacy.isNotEmpty) {
+          final legacyBytes = utf8.encode(legacy);
+          corruptBackups = [
+            CorruptBackupInfo(
+              key: _corruptLegacyKey,
+              savedAt: null,
+              bytes: legacyBytes.length,
+              sha256: crypto.sha256.convert(legacyBytes).toString(),
+            ),
+          ];
+        }
+      } catch (_) {}
+    }
+    try {
+      final attemptsRaw = await _channel.invokeMethod<String>('get', {
+        'key': _pinAttemptsKey,
+      });
+      final untilRaw = await _channel.invokeMethod<String>('get', {
+        'key': _pinLockedUntilKey,
+      });
+      pinFailedAttempts = int.tryParse(attemptsRaw ?? '') ?? 0;
+      if (pinFailedAttempts < 0) pinFailedAttempts = 0;
+      final untilMs = int.tryParse(untilRaw ?? '');
+      pinLockedUntil = untilMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(untilMs);
+    } catch (_) {
+      if (prefs.lockEnabled && prefs.pinHash.isNotEmpty) {
+        pinFailedAttempts = PinAttemptPolicy.freeAttempts + 1;
+        pinLockedUntil = DateTime.now().add(PinAttemptPolicy.firstDelay);
+      }
+    }
+  }
+
+  /// Preserves [raw] as the newest of at most [maxCorruptBackups]
+  /// dated corrupt copies (item 2-4). Re-launching over the same
+  /// corrupt document does not rotate older, different copies away.
+  Future<void> _preserveCorrupt(String raw) async {
+    final bytes = utf8.encode(raw);
+    final digest = crypto.sha256.convert(bytes).toString();
+    final now = DateTime.now();
+    if (!useChannel) {
+      if (corruptBackups.isNotEmpty && corruptBackups.first.sha256 == digest) {
+        return;
+      }
+      final key = 'memory-corrupt-${now.microsecondsSinceEpoch}';
+      _corruptRawCache[key] = raw;
+      corruptBackups = [
+        CorruptBackupInfo(
+          key: key,
+          savedAt: now,
+          bytes: bytes.length,
+          sha256: digest,
+        ),
+        ...corruptBackups,
+      ].take(maxCorruptBackups).toList();
+      final kept = corruptBackups.map((e) => e.key).toSet();
+      _corruptRawCache.removeWhere((k, _) => !kept.contains(k));
+      return;
+    }
+    try {
+      var entries = <CorruptBackupInfo>[];
+      final indexRaw = await _channel.invokeMethod<String>('get', {
+        'key': _corruptIndexKey,
+      });
+      if (indexRaw != null && indexRaw.isNotEmpty) {
+        final decoded = jsonDecode(indexRaw);
+        if (decoded is List) {
+          entries = decoded
+              .map(CorruptBackupInfo.fromJson)
+              .whereType<CorruptBackupInfo>()
+              .toList();
+        }
+      }
+      // Adopt the single legacy copy written by older builds so it is
+      // exportable and counts toward the rotation instead of being
+      // silently overwritten.
+      if (!entries.any((e) => e.key == _corruptLegacyKey)) {
+        final legacy = await _channel.invokeMethod<String>('get', {
+          'key': _corruptLegacyKey,
+        });
+        if (legacy != null && legacy.isNotEmpty) {
+          final legacyBytes = utf8.encode(legacy);
+          entries.add(
+            CorruptBackupInfo(
+              key: _corruptLegacyKey,
+              savedAt: null,
+              bytes: legacyBytes.length,
+              sha256: crypto.sha256.convert(legacyBytes).toString(),
+            ),
+          );
+        }
+      }
+      if (entries.isNotEmpty && entries.first.sha256 == digest) {
+        corruptBackups = entries.take(maxCorruptBackups).toList();
+        return;
+      }
+      final key = '${_key}_corrupt_backup_${now.microsecondsSinceEpoch}';
+      final stored = await _channel.invokeMethod<bool>('set', {
+        'key': key,
+        'value': raw,
+      });
+      if (stored != true) throw StateError('corrupt copy not confirmed');
+      entries = [
+        CorruptBackupInfo(
+          key: key,
+          savedAt: now,
+          bytes: bytes.length,
+          sha256: digest,
+        ),
+        ...entries,
+      ];
+      final kept = entries.take(maxCorruptBackups).toList();
+      for (final dropped in entries.skip(maxCorruptBackups)) {
+        try {
+          await _channel.invokeMethod('remove', {'key': dropped.key});
+        } catch (_) {}
+      }
+      corruptBackups = kept;
+      await _channel.invokeMethod('set', {
+        'key': _corruptIndexKey,
+        'value': jsonEncode(kept.map((e) => e.toJson()).toList()),
+      });
+    } catch (_) {
+      // Last resort: the legacy single slot, exactly as older builds
+      // behaved, plus an in-memory index entry for export this session.
+      try {
+        await _channel.invokeMethod('set', {
+          'key': _corruptLegacyKey,
+          'value': raw,
+        });
+      } catch (_) {}
+      _corruptRawCache[_corruptLegacyKey] = raw;
+      corruptBackups = [
+        CorruptBackupInfo(
+          key: _corruptLegacyKey,
+          savedAt: now,
+          bytes: bytes.length,
+          sha256: digest,
+        ),
+      ];
+    }
+  }
+
+  /// Raw text of one preserved corrupt copy, for export from Settings.
+  Future<String?> corruptBackupRaw(CorruptBackupInfo info) async {
+    final cached = _corruptRawCache[info.key];
+    if (cached != null) return cached;
+    if (!useChannel) return null;
+    try {
+      return await _channel.invokeMethod<String>('get', {'key': info.key});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The owner's explicit decision, after a corrupt load, to replace
+  /// the corrupt document with a fresh library. The preserved corrupt
+  /// copies remain exportable. Returns false (and stays blocked) when
+  /// the fresh document could not be confirmed on disk.
+  Future<bool> discardCorruptAndStartFresh() async {
+    if (loadFailed) return false;
+    _seed();
+    prefs.onboardingDone = true;
+    persistenceBlocked = false;
+    final ok = await _save();
+    if (!ok) {
+      persistenceBlocked = true;
+      notifyListeners();
+      return false;
+    }
+    corruptDataPreserved = false;
+    loadWarning = null;
+    notifyListeners();
+    return true;
+  }
+
+  // ---------- PIN attempt delay (item 3-5) ----------
+  Future<void> _persistPinAttemptState() async {
+    if (!useChannel) return;
+    try {
+      await _channel.invokeMethod('set', {
+        'key': _pinAttemptsKey,
+        'value': '$pinFailedAttempts',
+      });
+      await _channel.invokeMethod('set', {
+        'key': _pinLockedUntilKey,
+        'value': '${pinLockedUntil?.millisecondsSinceEpoch ?? ''}',
+      });
+    } catch (_) {
+      // The in-memory delay still applies for this session.
+    }
+  }
+
+  /// Records one wrong PIN entry and returns the wait now imposed.
+  Future<Duration> recordPinFailure({DateTime? now}) async {
+    pinFailedAttempts++;
+    final delay = PinAttemptPolicy.delayAfterFailures(pinFailedAttempts);
+    pinLockedUntil = delay == Duration.zero
+        ? null
+        : (now ?? DateTime.now()).add(delay);
+    await _persistPinAttemptState();
+    return delay;
+  }
+
+  Future<void> resetPinAttempts() async {
+    pinFailedAttempts = 0;
+    pinLockedUntil = null;
+    await _persistPinAttemptState();
   }
 
   void _seed() {
@@ -84,6 +433,12 @@ class MidadStore extends ChangeNotifier {
     ideas.clear();
     salonDrafts.clear();
     deletedItems.clear();
+    assets.clear();
+    assetLinks.clear();
+    contentVersions.clear();
+    draftCheckpoints.clear();
+    diagnostics.clear();
+    operations.clear();
     writings
       ..clear()
       ..add(
@@ -97,30 +452,159 @@ class MidadStore extends ChangeNotifier {
   }
 
   Future<void> resetAll() async {
+    if (loadFailed) return;
+    // An explicit wipe is the owner's decision even after a corrupt
+    // load; preserved corrupt copies are not deleted by it.
     _seed();
     prefs.onboardingDone = true;
-    await _save();
+    final wasBlocked = persistenceBlocked;
+    persistenceBlocked = false;
+    final ok = await _save();
+    if (!ok && wasBlocked) persistenceBlocked = true;
+    if (ok) {
+      corruptDataPreserved = false;
+      loadWarning = null;
+    }
     notifyListeners();
   }
 
-  Future<bool> _save() async {
-    if (!useChannel) return true;
-    try {
-      await _channel.invokeMethod('set', {'key': _key, 'value': exportJson()});
-      if (saveFailed) {
-        saveFailed = false;
-        notifyListeners();
-      }
-      return true;
-    } catch (_) {
+  // ---------- queued / coalesced persistence (FIX-05) ----------
+  // Every mutation registers a new save generation. A single writer
+  // drains the queue: it snapshots the *latest* state, writes it, and
+  // only writes again if the generation advanced while that write was
+  // in flight. A synchronous burst of changes therefore coalesces into
+  // one write, changes during a write coalesce into exactly one
+  // follow-up write, and writes can never land out of order or be lost.
+  // Each _save() future resolves only when a write covering its
+  // generation has been confirmed (true) or has definitively failed
+  // with no newer write to supersede it (false).
+  int _pendingSaveGeneration = 0;
+  int _persistedSaveGeneration = 0;
+  int _lastFailedSaveGeneration = 0;
+  int _persistedWriteCount = 0;
+  bool _saveWriterActive = false;
+  bool _disposed = false;
+  final List<({int generation, Completer<bool> completer})> _saveWaiters = [];
+
+  /// True while the newest state has not yet been confirmed on disk,
+  /// including after a failed write that still needs a retry.
+  bool get hasUnsavedChanges =>
+      _pendingSaveGeneration > _persistedSaveGeneration;
+
+  /// Number of confirmed persistence writes; makes coalescing
+  /// observable in tests/profiling instead of a matter of faith.
+  int get persistedWriteCount => _persistedWriteCount;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  Future<bool> _save() {
+    if (persistenceBlocked) {
+      // Items 2-3/2-4: never overwrite an unreadable/corrupt document.
       saveFailed = true;
-      notifyListeners();
-      return false;
+      lastSaveError = StateError(
+        'Saving is blocked until the preserved data is dealt with.',
+      );
+      return Future.value(false);
+    }
+    final generation = ++_pendingSaveGeneration;
+    final completer = Completer<bool>();
+    _saveWaiters.add((generation: generation, completer: completer));
+    _scheduleSaveWriter();
+    return completer.future;
+  }
+
+  void _scheduleSaveWriter() {
+    if (_saveWriterActive) return;
+    _saveWriterActive = true;
+    // A microtask (not a timer/debounce) lets a synchronous burst of
+    // mutations coalesce into one snapshot without opening a window in
+    // which a process kill could lose an acknowledged change.
+    scheduleMicrotask(_drainSaveQueue);
+  }
+
+  void _completeSaveWaiters(int throughGeneration, bool ok) {
+    final done = _saveWaiters
+        .where((w) => w.generation <= throughGeneration)
+        .toList();
+    _saveWaiters.removeWhere((w) => w.generation <= throughGeneration);
+    for (final waiter in done) {
+      if (!waiter.completer.isCompleted) waiter.completer.complete(ok);
     }
   }
 
-  /// Honest autosave: resolves true only after the write is confirmed.
+  Future<void> _drainSaveQueue() async {
+    try {
+      while (_pendingSaveGeneration > _persistedSaveGeneration) {
+        final generation = _pendingSaveGeneration;
+        try {
+          if (useChannel) {
+            final ok = await _channel.invokeMethod<bool>('set', {
+              'key': _key,
+              'value': _persistenceJson(),
+            });
+            // The Android side returns SharedPreferences.commit()'s
+            // result; a false there is a real failure and must not be
+            // reported as a successful save.
+            if (ok != true) {
+              throw StateError('Persistence commit was not confirmed.');
+            }
+          }
+          _persistedSaveGeneration = generation;
+          _persistedWriteCount++;
+          lastSaveError = null;
+          if (saveFailed) {
+            saveFailed = false;
+            _notify();
+          }
+          _completeSaveWaiters(generation, true);
+        } catch (error) {
+          lastSaveError = error;
+          _lastFailedSaveGeneration = generation;
+          saveFailed = true;
+          _notify();
+          if (_pendingSaveGeneration > generation) {
+            // Newer state arrived during the failed write; give it its
+            // own attempt. Earlier waiters stay pending because that
+            // write, if it succeeds, also persists their changes.
+            continue;
+          }
+          _completeSaveWaiters(generation, false);
+          // Stop here rather than retrying in a hot loop. The state
+          // stays dirty (hasUnsavedChanges) so the next mutation,
+          // saveNow(), or flushPendingSaves() retries the latest data.
+          break;
+        }
+      }
+    } finally {
+      _saveWriterActive = false;
+      // A listener notified above may have mutated synchronously while
+      // the writer was still marked active; do not strand that change.
+      if (_pendingSaveGeneration > _persistedSaveGeneration &&
+          _pendingSaveGeneration > _lastFailedSaveGeneration) {
+        _scheduleSaveWriter();
+      }
+    }
+  }
+
+  /// Honest autosave: forces a write of the latest state and resolves
+  /// true only after that write is confirmed.
   Future<bool> saveNow() => _save();
+
+  /// Waits until every change made so far is confirmed on disk,
+  /// retrying after an earlier failure. Unlike [saveNow] it does not
+  /// write again when nothing is outstanding.
+  Future<bool> flushPendingSaves() {
+    if (!hasUnsavedChanges) return Future.value(!saveFailed);
+    return _save();
+  }
 
   void updatePrefs(void Function(MidadPreferences) change) {
     change(prefs);
@@ -144,6 +628,12 @@ class MidadStore extends ChangeNotifier {
     'ideas': ideas.map((i) => i.toJson()).toList(),
     'salonDrafts': salonDrafts.map((d) => d.toJson()).toList(),
     'deletedItems': deletedItems.map((d) => d.toJson()).toList(),
+    'assets': assets,
+    'assetLinks': assetLinks,
+    'contentVersions': contentVersions,
+    'draftCheckpoints': draftCheckpoints,
+    'diagnostics': diagnostics,
+    'operations': operations,
     'prefs': prefs.toJson(),
   };
 
@@ -156,10 +646,32 @@ class MidadStore extends ChangeNotifier {
     'ideas',
     'salonDrafts',
     'deletedItems',
+    'assets',
+    'assetLinks',
+    'contentVersions',
+    'draftCheckpoints',
+    'diagnostics',
+    'operations',
     'prefs',
   ];
 
-  static String checksumOf(Object? payload) {
+  /// Full SHA-256 plus encoded length for checkpoint/version binding.
+  static ({String sha256, int length}) strongChecksumOf(Object? payload) {
+    final bytes = utf8.encode(jsonEncode(payload));
+    return (
+      sha256: crypto.sha256.convert(bytes).toString(),
+      length: bytes.length,
+    );
+  }
+
+  /// Checksum written into new backups (FIX-06): full SHA-256 hex of the
+  /// UTF-8 JSON payload. The `checksumAlgorithm` field in [exportJson]
+  /// names it explicitly so the format is self-describing.
+  static String checksumOf(Object? payload) => strongChecksumOf(payload).sha256;
+
+  /// Legacy FNV-1a 32-bit checksum written by builds before 1.3.0.
+  /// Kept only so older backups remain importable; never written anew.
+  static String legacyChecksumOf(Object? payload) {
     final bytes = utf8.encode(jsonEncode(payload));
     var hash = 0x811c9dc5;
     for (final b in bytes) {
@@ -169,16 +681,65 @@ class MidadStore extends ChangeNotifier {
     return hash.toRadixString(16).padLeft(8, '0');
   }
 
-  String exportJson() {
+  /// A stored checksum matches [payload] under exactly one algorithm,
+  /// chosen by its shape: 64 hex chars = SHA-256 (current), 8 hex chars
+  /// = legacy FNV-1a. Any other shape never matches.
+  static bool _checksumMatches(Object? payload, String checksum) {
+    final normalized = checksum.toLowerCase();
+    if (RegExp(r'^[0-9a-f]{64}$').hasMatch(normalized)) {
+      return checksumOf(payload) == normalized;
+    }
+    if (RegExp(r'^[0-9a-f]{8}$').hasMatch(normalized)) {
+      return legacyChecksumOf(payload) == normalized;
+    }
+    return false;
+  }
+
+  /// Human-readable backup document; format and checksum unchanged.
+  String exportJson() => _encodeDocument(pretty: true);
+
+  /// The same document without indentation for the on-device copy:
+  /// identical fields/checksum, materially fewer bytes through the
+  /// platform channel on every save of a large library (FIX-05).
+  String _persistenceJson() => _encodeDocument(pretty: false);
+
+  Map<String, dynamic> _document() {
     final payload = _payload();
-    return const JsonEncoder.withIndent('  ').convert({
+    return {
       'app': AppStrings.appName,
       'owner': AppConfig.ownerName,
+      'format': backupFormat,
+      'formatVersion': backupFormatVersion,
       'schemaVersion': schemaVersion,
+      'assetLibraryVersion': 1,
       'exportedAt': DateTime.now().toIso8601String(),
+      'checksumAlgorithm': 'SHA-256',
       'checksum': checksumOf(payload),
       ...payload,
-    });
+    };
+  }
+
+  String _encodeDocument({required bool pretty}) {
+    final document = _document();
+    return pretty
+        ? const JsonEncoder.withIndent('  ').convert(document)
+        : jsonEncode(document);
+  }
+
+  /// Streams the backup document to [file] in chunks (item 2-5), so
+  /// exporting to a user-chosen file never builds one giant string for
+  /// the clipboard. The document format and checksum are unchanged.
+  Future<void> writeBackupToFile(File file) async {
+    final byteSink = file.openWrite();
+    try {
+      const JsonEncoder.withIndent('  ')
+          .startChunkedConversion(_Utf8ChunkSink(byteSink))
+        ..add(_document())
+        ..close();
+      await byteSink.flush();
+    } finally {
+      await byteSink.close();
+    }
   }
 
   String exportEncrypted(String password) =>
@@ -214,27 +775,53 @@ class MidadStore extends ChangeNotifier {
       final schema = decoded['schemaVersion'];
       if (schema is num && schema.toInt() > schemaVersion) return null;
       final checksum = decoded['checksum'];
+      // A declared algorithm is authoritative: a backup claiming SHA-256
+      // must carry a full-length SHA-256 checksum (no silent downgrade to
+      // the legacy FNV-1a shape), and unknown algorithms are refused.
+      // Backups from before 1.3.0 declare no algorithm and keep the
+      // legacy shape-based check in [_checksumMatches].
+      final algorithm = decoded['checksumAlgorithm'];
+      if (algorithm != null &&
+          (algorithm != 'SHA-256' ||
+              checksum is! String ||
+              checksum.length != 64)) {
+        return null;
+      }
       if (checksum is String) {
         final payload = <String, dynamic>{
           for (final k in _payloadKeys)
             if (decoded.containsKey(k)) k: decoded[k],
         };
-        if (checksumOf(payload) != checksum) {
-          // Legacy schema-2 payloads lack the new keys.
-          final legacy = Map<String, dynamic>.from(payload)
+        if (!_checksumMatches(payload, checksum)) {
+          final schema3 = Map<String, dynamic>.from(payload)
             ..removeWhere(
-              (k, _) => ![
-                'books',
-                'sessions',
-                'quotes',
-                'writings',
-                'salonDrafts',
-                'prefs',
+              (k, _) => [
+                'assets',
+                'assetLinks',
+                'contentVersions',
+                'draftCheckpoints',
+                'diagnostics',
+                'operations',
               ].contains(k),
             );
-          if (checksumOf(legacy) != checksum) {
-            final noPrefs = Map<String, dynamic>.from(legacy)..remove('prefs');
-            if (checksumOf(noPrefs) != checksum) return null;
+          if (!_checksumMatches(schema3, checksum)) {
+            // Legacy schema-2 payloads lack the new keys.
+            final legacy = Map<String, dynamic>.from(payload)
+              ..removeWhere(
+                (k, _) => ![
+                  'books',
+                  'sessions',
+                  'quotes',
+                  'writings',
+                  'salonDrafts',
+                  'prefs',
+                ].contains(k),
+              );
+            if (!_checksumMatches(legacy, checksum)) {
+              final noPrefs = Map<String, dynamic>.from(legacy)
+                ..remove('prefs');
+              if (!_checksumMatches(noPrefs, checksum)) return null;
+            }
           }
         }
       }
@@ -254,6 +841,12 @@ class MidadStore extends ChangeNotifier {
     List<QuickIdea> ideas,
     List<SalonSession> salonDrafts,
     List<DeletedItem> deletedItems,
+    List<Map<String, dynamic>> assets,
+    List<Map<String, dynamic>> assetLinks,
+    List<Map<String, dynamic>> contentVersions,
+    List<Map<String, dynamic>> draftCheckpoints,
+    List<Map<String, dynamic>> diagnostics,
+    List<Map<String, dynamic>> operations,
     MidadPreferences prefs,
   })
   _parseAll(Map<String, dynamic> j) {
@@ -302,6 +895,18 @@ class MidadStore extends ChangeNotifier {
       ideas: parsedIdeas,
       salonDrafts: parse('salonDrafts', SalonSession.fromJson),
       deletedItems: parse('deletedItems', DeletedItem.fromJson),
+      assets: parse('assets', (j) => Map<String, dynamic>.from(j)),
+      assetLinks: parse('assetLinks', (j) => Map<String, dynamic>.from(j)),
+      contentVersions: parse(
+        'contentVersions',
+        (j) => Map<String, dynamic>.from(j),
+      ),
+      draftCheckpoints: parse(
+        'draftCheckpoints',
+        (j) => Map<String, dynamic>.from(j),
+      ),
+      diagnostics: parse('diagnostics', _sanitizeDiagnostic),
+      operations: parse('operations', (j) => Map<String, dynamic>.from(j)),
       prefs: j['prefs'] is Map<String, dynamic>
           ? MidadPreferences.fromJson(j['prefs'] as Map<String, dynamic>)
           : MidadPreferences(),
@@ -334,6 +939,24 @@ class MidadStore extends ChangeNotifier {
     deletedItems
       ..clear()
       ..addAll(p.deletedItems);
+    assets
+      ..clear()
+      ..addAll(p.assets);
+    assetLinks
+      ..clear()
+      ..addAll(p.assetLinks);
+    contentVersions
+      ..clear()
+      ..addAll(p.contentVersions);
+    draftCheckpoints
+      ..clear()
+      ..addAll(p.draftCheckpoints);
+    diagnostics
+      ..clear()
+      ..addAll(p.diagnostics);
+    operations
+      ..clear()
+      ..addAll(p.operations);
     prefs = p.prefs;
   }
 
@@ -352,19 +975,29 @@ class MidadStore extends ChangeNotifier {
         });
       } catch (_) {}
     }
+    final wasBlocked = persistenceBlocked;
     _applyJson(decoded);
+    // A validated restore is an explicit way out of a corrupt load:
+    // allow exactly this save, and re-block if it cannot be confirmed.
+    persistenceBlocked = false;
     final ok = await _save();
     if (!ok) {
+      persistenceBlocked = wasBlocked;
       final back = _decodeValidBackup(safety);
       if (back != null) _applyJson(back);
       notifyListeners();
       return false;
     }
+    corruptDataPreserved = false;
+    loadWarning = null;
     notifyListeners();
     return true;
   }
 
   bool importJson(String raw) {
+    // The synchronous path cannot confirm the write, so it must not be
+    // used to leave a blocked (corrupt-load) state; importJsonSafe can.
+    if (persistenceBlocked) return false;
     final decoded = _decodeValidBackup(raw);
     if (decoded == null) return false;
     lastSafetyBackup = exportJson();
@@ -895,6 +1528,200 @@ class MidadStore extends ChangeNotifier {
     _changed();
   }
 
+  // ---------- v1.4 assets / reliability ----------
+  void replaceAssets(
+    List<Map<String, dynamic>> a,
+    List<Map<String, dynamic>> links,
+  ) {
+    assets
+      ..clear()
+      ..addAll(a);
+    assetLinks
+      ..clear()
+      ..addAll(links);
+    _changed();
+  }
+
+  /// Metadata commit for managed files: callers must not treat an import
+  /// as complete (or discard any staged/source copy) until this succeeds.
+  /// On failure the previous in-memory asset index is restored.
+  Future<bool> replaceAssetsAndSave(
+    List<Map<String, dynamic>> a,
+    List<Map<String, dynamic>> links,
+  ) async {
+    final previousAssets = assets
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final previousLinks = assetLinks
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    assets
+      ..clear()
+      ..addAll(a);
+    assetLinks
+      ..clear()
+      ..addAll(links);
+    final ok = await _save();
+    if (!ok) {
+      assets
+        ..clear()
+        ..addAll(previousAssets);
+      assetLinks
+        ..clear()
+        ..addAll(previousLinks);
+    }
+    notifyListeners();
+    return ok;
+  }
+
+  static Map<String, dynamic> _sanitizeDiagnostic(Map<String, dynamic> raw) {
+    const codes = {
+      'import_done',
+      'import_partial',
+      'restore_package_done',
+      'restore_package_failed',
+      'unknown',
+    };
+    const operations = {'batch_import', 'restore', 'unknown'};
+    final code = '${raw['code'] ?? ''}';
+    final operation = '${raw['operation'] ?? ''}';
+    final at = DateTime.tryParse('${raw['at'] ?? ''}');
+    final version = '${raw['appVersion'] ?? ''}';
+    return {
+      'id': '${raw['id'] ?? ''}'.length <= 80 ? '${raw['id'] ?? ''}' : '',
+      'code': codes.contains(code) ? code : 'unknown',
+      'operation': operations.contains(operation) ? operation : 'unknown',
+      'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      'appVersion': RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(version)
+          ? version
+          : AppConfig.version,
+    };
+  }
+
+  void logDiagnostic(String code, String operation) {
+    diagnostics.insert(
+      0,
+      _sanitizeDiagnostic({
+        'id': newId(),
+        'code': code,
+        'operation': operation,
+        'at': DateTime.now().toUtc().toIso8601String(),
+        'appVersion': AppConfig.version,
+      }),
+    );
+    if (diagnostics.length > 200) {
+      diagnostics.removeRange(200, diagnostics.length);
+    }
+    _save();
+  }
+
+  void snapshotVersion(
+    String recordType,
+    String recordId,
+    Map<String, dynamic> payload,
+    String reason, {
+    bool pinned = false,
+  }) {
+    final checksum = strongChecksumOf(payload);
+    final latest = contentVersions
+        .where(
+          (v) => v['recordType'] == recordType && v['recordId'] == recordId,
+        )
+        .firstOrNull;
+    if (latest != null &&
+        latest['payloadSha256'] == checksum.sha256 &&
+        latest['payloadLength'] == checksum.length &&
+        latest['reason'] == reason) {
+      return;
+    }
+    contentVersions.insert(0, {
+      'id': newId(),
+      'recordType': recordType,
+      'recordId': recordId,
+      'payload': payload,
+      'payloadSha256': checksum.sha256,
+      'payloadLength': checksum.length,
+      'pinned': pinned,
+      'reason': reason,
+      'at': DateTime.now().toUtc().toIso8601String(),
+    });
+    _pruneContentVersions(recordType, recordId);
+    _save();
+  }
+
+  void _pruneContentVersions(String recordType, String recordId) {
+    final same = contentVersions
+        .where(
+          (v) => v['recordType'] == recordType && v['recordId'] == recordId,
+        )
+        .toList();
+    if (same.length <= 20) return;
+    bool isValid(Map<String, dynamic> version) {
+      final payload = version['payload'];
+      if (payload is! Map) return false;
+      final expected = '${version['payloadSha256'] ?? ''}';
+      final length = version['payloadLength'];
+      if (expected.isEmpty || length is! num) return true;
+      final actual = strongChecksumOf(Map<String, dynamic>.from(payload));
+      return actual.sha256 == expected && actual.length == length.toInt();
+    }
+
+    final protected = <Map<String, dynamic>>{
+      same.first,
+      ...same.where((v) => v['pinned'] == true),
+    };
+    final lastValid = same.where(isValid).lastOrNull;
+    if (lastValid != null) protected.add(lastValid);
+    var remaining = same.length;
+    for (final candidate in same.reversed) {
+      if (remaining <= 20) break;
+      if (protected.contains(candidate)) continue;
+      contentVersions.remove(candidate);
+      remaining--;
+    }
+  }
+
+  void saveCheckpoint(
+    String recordId,
+    String title,
+    String body, {
+    String? baseTitle,
+    String? baseBody,
+    String sessionId = '',
+  }) {
+    final base = strongChecksumOf({
+      'title': baseTitle ?? title,
+      'body': baseBody ?? body,
+    });
+    final draft = strongChecksumOf({'title': title, 'body': body});
+    draftCheckpoints.removeWhere((c) => c['recordId'] == recordId);
+    draftCheckpoints.insert(0, {
+      'recordId': recordId,
+      'recordType': 'writing',
+      'sessionId': sessionId,
+      'title': title,
+      'body': body,
+      'baseSha256': base.sha256,
+      'baseLength': base.length,
+      'draftSha256': draft.sha256,
+      'draftLength': draft.length,
+      'at': DateTime.now().toUtc().toIso8601String(),
+    });
+    _save();
+  }
+
+  Map<String, dynamic>? checkpointFor(String recordId) {
+    for (final c in draftCheckpoints) {
+      if (c['recordId'] == recordId) return c;
+    }
+    return null;
+  }
+
+  void clearCheckpoint(String recordId) {
+    draftCheckpoints.removeWhere((c) => c['recordId'] == recordId);
+    _save();
+  }
+
   // ---------- global search (BRD §10) ----------
   List<SearchHit> globalSearch(String query, String filter) {
     final hits = <SearchHit>[];
@@ -905,6 +1732,12 @@ class MidadStore extends ChangeNotifier {
           b.title,
           b.author,
           b.category,
+          b.translator,
+          b.publisher,
+          b.isbn,
+          b.edition,
+          b.language,
+          b.description,
           b.notes,
           ...b.tags,
         ])) {
@@ -957,6 +1790,25 @@ class MidadStore extends ChangeNotifier {
         if (matchesQuery(query, [n.text])) {
           hits.add(
             SearchHit('notes', n.id, n.text, bookById(n.bookId)?.title ?? ''),
+          );
+        }
+      }
+    }
+    if (want('assets') || filter == 'all') {
+      for (final a in assets) {
+        if (matchesQuery(query, [
+          '${a['displayName'] ?? ''}',
+          '${a['originalName'] ?? ''}',
+          '${a['caption'] ?? ''}',
+          '${a['description'] ?? ''}',
+        ])) {
+          hits.add(
+            SearchHit(
+              'assets',
+              '${a['id']}',
+              '${a['displayName'] ?? a['originalName'] ?? ''}',
+              '${a['mimeType'] ?? ''}',
+            ),
           );
         }
       }
@@ -1060,4 +1912,23 @@ class SearchHit {
   final String title;
   final String subtitle;
   const SearchHit(this.type, this.id, this.title, this.subtitle);
+}
+
+extension<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+  T? get lastOrNull => isEmpty ? null : last;
+}
+
+/// Sink that UTF-8 encodes each JSON chunk straight into the file, so
+/// [MidadStore.writeBackupToFile] never holds the whole document as
+/// one string.
+class _Utf8ChunkSink implements Sink<String> {
+  final IOSink _out;
+  _Utf8ChunkSink(this._out);
+
+  @override
+  void add(String data) => _out.add(utf8.encode(data));
+
+  @override
+  void close() {}
 }

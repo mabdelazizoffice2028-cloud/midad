@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_component_themes.dart';
+import 'app_motion.dart';
+import 'app_radius.dart';
 import 'app_typography.dart';
 
 /// Independent Light / Dark ThemeData (BRD §2.8). Sepia removed (§18.1.1);
@@ -45,6 +47,18 @@ class AppTheme {
         onSurface: p.text,
       ),
       scaffoldBackgroundColor: p.background,
+      // One quiet transition for every route in the app (fade + short
+      // RTL-aware slide); reduced motion makes pushes instant.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: MidadPageTransitionsBuilder(),
+          TargetPlatform.iOS: MidadPageTransitionsBuilder(),
+          TargetPlatform.linux: MidadPageTransitionsBuilder(),
+          TargetPlatform.macOS: MidadPageTransitionsBuilder(),
+          TargetPlatform.windows: MidadPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: MidadPageTransitionsBuilder(),
+        },
+      ),
       textTheme: AppTypography.textTheme(p, generalSize),
       appBarTheme: AppComponentThemes.appBar(p),
       cardTheme: AppComponentThemes.card(p),
@@ -91,8 +105,16 @@ class AppTheme {
           fontSize: 15,
         ),
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        insetPadding: const EdgeInsets.all(16),
       ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: p.primary,
+        linearTrackColor: p.softSurface,
+        circularTrackColor: p.softSurface,
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? p.onPrimary : p.muted,

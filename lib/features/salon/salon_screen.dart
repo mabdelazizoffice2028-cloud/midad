@@ -9,6 +9,7 @@ import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../writing/writing_screen.dart';
+import '../v14/v14_hub.dart';
 
 String salonStatusLabel(String status) => switch (status) {
   'ready' => AppStrings.salonReady,
@@ -287,6 +288,9 @@ class SalonDetailPage extends StatelessWidget {
               block(AppStrings.salonPointsField, session.body),
               block(AppStrings.salonKeyIdeas, session.keyIdeas),
               block(AppStrings.salonSummaryField, session.summary),
+              V14(
+                store,
+              ).attachmentSection(context, 'salon', session.id, session.title),
               const SectionHeader(title: AppStrings.linkedItems),
               for (final id in session.linkedBookIds)
                 if (store.bookById(id) != null)

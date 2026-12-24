@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/notifications.dart';
@@ -7,9 +12,12 @@ import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
+import '../../data/assets/saf_export.dart';
 import '../../data/repositories/midad_store.dart';
 import '../../data/security/backup_crypto.dart';
+import '../../data/security/pin_attempts.dart';
 import '../showcase/showcase_screen.dart';
+import '../v14/v14_hub.dart';
 
 /// Exactly six settings groups (BRD §9.1).
 class SettingsScreen extends StatelessWidget {
@@ -111,13 +119,10 @@ class SettingsScreen extends StatelessWidget {
               _group(context, AppStrings.settingsData, Icons.storage_outlined, [
                 _action(
                   context,
-                  Icons.copy_outlined,
+                  Icons.save_alt_outlined,
                   AppStrings.copyBackup,
                   AppStrings.copyBackupHint,
-                  () {
-                    Clipboard.setData(ClipboardData(text: store.exportJson()));
-                    midadSnack(context, AppStrings.backupCopied);
-                  },
+                  () => _exportBackupFile(context),
                 ),
                 _action(
                   context,
@@ -133,6 +138,36 @@ class SettingsScreen extends StatelessWidget {
                   AppStrings.safetyBackupNote,
                   () => _restore(context),
                 ),
+                if (store.corruptBackups.isNotEmpty) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.warning_amber_outlined,
+                      color: context.palette.primary,
+                    ),
+                    title: Text(AppStrings.corruptBackupsTitle),
+                    subtitle: Text(AppStrings.corruptBackupsHint),
+                  ),
+                  for (final info in store.corruptBackups)
+                    _action(
+                      context,
+                      Icons.file_download_outlined,
+                      AppStrings.exportCorruptBackup,
+                      AppStrings.corruptBackupLabel(
+                        info.savedAt == null ? '—' : fmtDate(info.savedAt!),
+                        info.bytes,
+                      ),
+                      () => _exportCorrupt(context, info),
+                    ),
+                  if (store.persistenceBlocked && store.corruptDataPreserved)
+                    _action(
+                      context,
+                      Icons.restart_alt_outlined,
+                      AppStrings.startFreshAfterCorrupt,
+                      AppStrings.loadWarning,
+                      () => _startFresh(context),
+                    ),
+                ],
                 _action(
                   context,
                   Icons.table_chart_outlined,
@@ -202,6 +237,41 @@ class SettingsScreen extends StatelessWidget {
                     );
                     midadSnack(context, AppStrings.exportCopied);
                   },
+                ),
+                _action(
+                  context,
+                  Icons.attach_file_outlined,
+                  'كل المرفقات',
+                  'معرض موحد للصور والملفات وروابطها',
+                  () => V14(store).openGallery(context),
+                ),
+                _action(
+                  context,
+                  Icons.pie_chart_outline,
+                  'إدارة التخزين',
+                  'تفصيل مساحة مداد والملفات الكبيرة والمكررة',
+                  () => V14(store).openStorage(context),
+                ),
+                _action(
+                  context,
+                  Icons.archive_outlined,
+                  'نسخة كاملة بالملفات',
+                  'حزمة مضغوطة فيها البيانات والمرفقات وبصماتها',
+                  () => V14(store).fullBackup(context),
+                ),
+                _action(
+                  context,
+                  Icons.unarchive_outlined,
+                  'استعادة حزمة كاملة',
+                  'تحقق واستعادة آمنة مع نسخة أمان',
+                  () => V14(store).restorePackage(context),
+                ),
+                _action(
+                  context,
+                  Icons.monitor_heart_outlined,
+                  'تشخيص الاسترداد',
+                  'سجل تقني محلي بلا نصوص خاصة',
+                  () => V14(store).openDiagnostics(context),
                 ),
                 _action(
                   context,
@@ -322,6 +392,7 @@ class SettingsScreen extends StatelessWidget {
                           pr.pinHash = '';
                           pr.pinSalt = '';
                         });
+                        await store.resetPinAttempts();
                       }
                     },
                   ),
@@ -375,7 +446,23 @@ class SettingsScreen extends StatelessWidget {
                     title: Text(AppStrings.notificationsGlobal),
                     value: p.notificationsEnabled,
                     onChanged: (v) async {
-                      if (v) await ReminderService.requestPermission();
+                      if (v && !await ReminderService.requestPermission()) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'لم يُمنح إذن الإشعارات، فلم تُفعَّل التذكيرات.',
+                              ),
+                              action: SnackBarAction(
+                                label: 'فتح إعدادات الإشعارات',
+                                onPressed:
+                                    ReminderService.openNotificationSettings,
+                              ),
+                            ),
+                          );
+                        }
+                        return;
+                      }
                       store.updatePrefs((pr) => pr.notificationsEnabled = v);
                       await ReminderService.sync(store);
                     },
@@ -581,23 +668,27 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(AppStrings.setPin),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: pin,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: AppStrings.pinField),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: confirm,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: AppStrings.pinConfirm),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(AppStrings.pinRecoveryNote),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pin,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: AppStrings.pinField),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirm,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: AppStrings.pinConfirm),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -612,7 +703,11 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    if (pin.text.length < 4 || pin.text != confirm.text) {
+    if (!PinAttemptPolicy.isAcceptableNewPin(pin.text)) {
+      midadSnack(context, AppStrings.pinTooShort);
+      return;
+    }
+    if (pin.text != confirm.text) {
       midadSnack(context, AppStrings.pinMismatch);
       return;
     }
@@ -622,7 +717,109 @@ class SettingsScreen extends StatelessWidget {
       pr.pinHash = hashed.hash;
       pr.pinSalt = hashed.salt;
     });
-    midadSnack(context, AppStrings.successDone);
+    await store.resetPinAttempts();
+    if (context.mounted) midadSnack(context, AppStrings.successDone);
+  }
+
+  /// Item 2-5: backups leave the device only as a file the owner
+  /// places through the system save dialog (SAF), streamed from a
+  /// temporary file. The clipboard is never used for a backup, so its
+  /// size limit and other apps/keyboards reading it are out of the path.
+  Future<void> _saveViaSaf(
+    BuildContext context, {
+    required String fileName,
+    required String mimeType,
+    required Future<void> Function(File temp) write,
+    required String savedMessage,
+    required String failedMessage,
+  }) async {
+    File? temp;
+    try {
+      final dir = await getTemporaryDirectory();
+      temp = File(
+        '${dir.path}/midad-export-${DateTime.now().microsecondsSinceEpoch}-$fileName',
+      );
+      await write(temp);
+      final result = await const SafExporter().saveFileStreaming(
+        source: temp,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+      if (!context.mounted) return;
+      midadSnack(
+        context,
+        result.isCancelled ? AppStrings.backupSaveCancelled : savedMessage,
+      );
+    } on SafExportException catch (e) {
+      if (!context.mounted) return;
+      midadSnack(
+        context,
+        e.partialMayRemain
+            ? '$failedMessage. وقد تبقى نسخة غير مكتملة في المكان الذي اخترته؛ احذفها ثم حاول مرة أخرى.'
+            : failedMessage,
+      );
+    } catch (_) {
+      if (context.mounted) midadSnack(context, failedMessage);
+    } finally {
+      try {
+        if (temp != null && await temp.exists()) await temp.delete();
+      } catch (_) {}
+    }
+  }
+
+  String _datedName(String base, String ext) {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '$base-${now.year}${two(now.month)}${two(now.day)}-'
+        '${two(now.hour)}${two(now.minute)}.$ext';
+  }
+
+  Future<void> _exportBackupFile(BuildContext context) => _saveViaSaf(
+    context,
+    fileName: _datedName('midad-backup', 'json'),
+    mimeType: 'application/json',
+    write: (temp) => store.writeBackupToFile(temp),
+    savedMessage: AppStrings.backupCopied,
+    failedMessage: AppStrings.backupSaveFailed,
+  );
+
+  Future<void> _exportCorrupt(
+    BuildContext context,
+    CorruptBackupInfo info,
+  ) async {
+    final raw = await store.corruptBackupRaw(info);
+    if (raw == null) {
+      if (context.mounted) {
+        midadSnack(context, AppStrings.corruptExportFailed);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await _saveViaSaf(
+      context,
+      fileName: _datedName('midad-corrupt-data', 'json'),
+      mimeType: 'application/json',
+      write: (temp) => temp.writeAsString(raw, flush: true),
+      savedMessage: AppStrings.corruptExported,
+      failedMessage: AppStrings.corruptExportFailed,
+    );
+  }
+
+  Future<void> _startFresh(BuildContext context) async {
+    final ok = await confirmDialog(
+      context,
+      title: AppStrings.startFreshAfterCorrupt,
+      body: AppStrings.startFreshAfterCorruptBody,
+      confirmLabel: AppStrings.startFreshAfterCorrupt,
+    );
+    if (!ok || !context.mounted) return;
+    final done = await store.discardCorruptAndStartFresh();
+    if (context.mounted) {
+      midadSnack(
+        context,
+        done ? AppStrings.startFreshDone : AppStrings.backupSaveFailed,
+      );
+    }
   }
 
   Future<void> _encryptedBackup(BuildContext context) async {
@@ -656,31 +853,53 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (ok == true && pw.text.isNotEmpty && context.mounted) {
-      Clipboard.setData(ClipboardData(text: store.exportEncrypted(pw.text)));
-      midadSnack(context, AppStrings.backupCopied);
+      final encrypted = store.exportEncrypted(pw.text);
+      await _saveViaSaf(
+        context,
+        fileName: _datedName('midad-backup-encrypted', 'json'),
+        mimeType: 'application/json',
+        write: (temp) => temp.writeAsString(encrypted, flush: true),
+        savedMessage: AppStrings.backupCopied,
+        failedMessage: AppStrings.backupSaveFailed,
+      );
     }
   }
 
+  /// Item 2-5: restore reads a file the owner picks (by path, never
+  /// pasted clipboard text). The file is decoded in chunks; validation,
+  /// preview, safety backup and rollback are unchanged.
   Future<void> _restore(BuildContext context) async {
-    final rawCtl = TextEditingController();
-    final pwCtl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(AppStrings.restoreBackupTitle),
-        content: SingleChildScrollView(
-          child: Column(
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json', 'txt'],
+      withData: false,
+    );
+    final path = picked?.files.firstOrNull?.path;
+    if (path == null) return;
+    String raw;
+    try {
+      final buffer = StringBuffer();
+      await for (final chunk in File(path).openRead().transform(utf8.decoder)) {
+        buffer.write(chunk);
+      }
+      raw = buffer.toString().trim();
+    } catch (_) {
+      if (context.mounted) {
+        midadSnack(context, AppStrings.restoreFileUnreadable);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    if (BackupCrypto.isEncrypted(raw)) {
+      final pwCtl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(AppStrings.restoreEncrypted),
+          content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(AppStrings.safetyBackupNote),
-              const SizedBox(height: 10),
-              TextField(
-                controller: rawCtl,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: AppStrings.restoreBackupHint,
-                ),
-              ),
               const SizedBox(height: 10),
               TextField(
                 controller: pwCtl,
@@ -691,22 +910,19 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(AppStrings.restoreAction),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(AppStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(AppStrings.restoreAction),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    var raw = rawCtl.text.trim();
-    if (BackupCrypto.isEncrypted(raw)) {
+      );
+      if (ok != true || !context.mounted) return;
       final plain = BackupCrypto.decrypt(raw, pwCtl.text);
       if (plain == null) {
         midadSnack(context, AppStrings.wrongPassword);

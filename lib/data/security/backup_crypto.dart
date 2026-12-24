@@ -6,8 +6,9 @@ import 'package:pointycastle/export.dart';
 
 /// Optional password encryption for backups (BRD §11.2): AES-256-GCM with
 /// a PBKDF2-HMAC-SHA256 derived key (120k iterations, random 16-byte salt,
-/// random 12-byte nonce). pointycastle is the single added runtime
-/// dependency, documented in README/docs. Passwords are never stored.
+/// random 12-byte nonce). pointycastle is one of the local-only runtime
+/// dependencies documented in README/docs; none uses the network.
+/// Passwords are never stored.
 class BackupCrypto {
   BackupCrypto._();
   static const iterations = 120000;

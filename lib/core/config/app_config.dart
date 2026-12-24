@@ -15,7 +15,7 @@ class AppConfig {
   static String get ownerFirstName => ownerName.split(' ').first;
 
   /// App version (keep in sync with `version:` in pubspec.yaml).
-  static const String version = '1.1.0';
+  static const String version = '1.3.0';
 
   /// Android application id / package name.
   static const String packageName = 'com.mustafa.midad';

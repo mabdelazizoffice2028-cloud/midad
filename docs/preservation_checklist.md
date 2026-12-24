@@ -1,7 +1,7 @@
 # Existing Feature Preservation Checklist (BRD §25.1)
 
 Rule: do not remove an existing feature merely because the BRD does not
-describe it. Status after the BRD implementation (v1.1.0):
+describe it. Status after BRD v1.4 implementation (v1.3.0):
 
 - [x] 100 Ahl al-Sunnah books catalogue (era/field/level filters, search,
       add-to-wishlist duplicate-safe) — inside Library > catalogues.
@@ -17,7 +17,8 @@ describe it. Status after the BRD implementation (v1.1.0):
       convert/link keeps the idea.
 - [x] Salon drafts local-only, no auto-publish — now book/topic/review
       sessions with ID links.
-- [x] Backup integrity checksum, restore preview, corrupt-data side copy,
+- [x] Backup integrity checksum (SHA-256 since 1.3.0; legacy FNV-1a
+      backups still restore), restore preview, corrupt-data side copy,
       save-failure banner, CSV/Markdown export.
 - [x] Arabic-smart search normalization (hamza/diacritics/digits).
 - [x] Owner name central in `lib/core/config/app_config.dart`.
@@ -29,5 +30,8 @@ describe it. Status after the BRD implementation (v1.1.0):
   (migrates to light); navigation -> exactly four destinations
   (reading/quotes/catalogues/settings/search are header/section entries,
   not bottom destinations); book status split into ownership + reading.
-- Still out of scope (BRD §22): in-app PDF/EPUB reader, interactive
-  multi-user salon, cloud sync, accounts, public publishing.
+- BRD v1.4 explicitly adds in-app PDF/EPUB readers, managed attachments,
+  covers/gallery/storage/export packages; identity, Amiri, palettes, RTL
+  and four destinations remain preserved.
+- Still out of scope: interactive multi-user salon, cloud sync, accounts,
+  public publishing, AI, OCR, TTS, gamification and telemetry.

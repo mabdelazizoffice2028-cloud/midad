@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
+import 'app_spacing.dart';
 import 'app_typography.dart';
 
 /// Component themes + button size tokens (BRD §3.2: 52/44/36, 48dp icons).
@@ -17,7 +18,7 @@ class AppComponentThemes {
         backgroundColor: p.primary,
         foregroundColor: p.onPrimary,
         minimumSize: Size(0, height),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl - 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
@@ -34,7 +35,7 @@ class AppComponentThemes {
         backgroundColor: p.surface,
         side: BorderSide(color: p.border),
         minimumSize: Size(0, height),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl - 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
@@ -46,6 +47,10 @@ class AppComponentThemes {
 
   static InputDecorationTheme input(AppPalette p) => InputDecorationTheme(
     filled: true,
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
+    ),
     fillColor: p.surface,
     labelStyle: TextStyle(fontFamily: AppTypography.fontFamily, color: p.muted),
     hintStyle: TextStyle(fontFamily: AppTypography.fontFamily, color: p.muted),
@@ -81,13 +86,17 @@ class AppComponentThemes {
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     showCheckmark: false,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.sm,
+    ),
   );
 
   static CardThemeData card(AppPalette p) => CardThemeData(
     color: p.surface,
     elevation: 1,
     shadowColor: p.heading.withValues(alpha: 0.10),
-    margin: const EdgeInsets.only(bottom: 12),
+    margin: const EdgeInsets.only(bottom: AppSpacing.md),
     shape: RoundedRectangleBorder(
       borderRadius: AppRadius.card,
       side: BorderSide(color: p.border.withValues(alpha: 0.6)),
@@ -98,6 +107,9 @@ class AppComponentThemes {
       NavigationBarThemeData(
         backgroundColor: p.surface,
         indicatorColor: p.softSurface,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
         elevation: 2,
         height: 72,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

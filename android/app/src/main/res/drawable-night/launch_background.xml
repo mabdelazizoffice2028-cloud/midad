@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Midad launch screen (night): Dark Blue Gray, matching the dark
+     app background (#202B36). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#202B36" />
+        </shape>
+    </item>
+</layer-list>

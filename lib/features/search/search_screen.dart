@@ -7,6 +7,7 @@ import '../library/library_screen.dart';
 import '../quotes/quotes_screen.dart';
 import '../salon/salon_screen.dart';
 import '../writing/writing_screen.dart';
+import '../v14/v14_hub.dart';
 
 /// Dedicated global search (BRD §10): local, Arabic-normalized, filters,
 /// opens the original record, back preserves query/filter/scroll.
@@ -28,6 +29,7 @@ class _State extends State<GlobalSearchScreen> {
     'writing' => Icons.edit_note_outlined,
     'ideas' => Icons.lightbulb_outline,
     'salon' => Icons.forum_outlined,
+    'assets' => Icons.attach_file_outlined,
     _ => Icons.sticky_note_2_outlined,
   };
 
@@ -37,6 +39,7 @@ class _State extends State<GlobalSearchScreen> {
     'writing' => AppStrings.filterWriting,
     'ideas' => AppStrings.filterIdeas,
     'salon' => AppStrings.filterSalon,
+    'assets' => 'المرفقات',
     _ => AppStrings.filterNotes,
   };
 
@@ -76,6 +79,9 @@ class _State extends State<GlobalSearchScreen> {
             builder: (_) => SalonDetailPage(store: store, sessionId: hit.id),
           ),
         );
+      case 'assets':
+        final asset = V14(store).byId(hit.id);
+        if (asset != null) V14(store).openAsset(context, asset);
       case 'notes':
         final n = store.notes.where((e) => e.id == hit.id).firstOrNull;
         final book = n == null ? null : store.bookById(n.bookId);
@@ -125,6 +131,7 @@ class _State extends State<GlobalSearchScreen> {
                       ('ideas', AppStrings.filterIdeas),
                       ('salon', AppStrings.filterSalon),
                       ('notes', AppStrings.filterNotes),
+                      ('assets', 'المرفقات'),
                     ])
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 8),

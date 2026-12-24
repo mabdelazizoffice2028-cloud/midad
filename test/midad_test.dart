@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midad/app.dart';
 import 'package:midad/core/config/app_config.dart';
@@ -497,6 +500,234 @@ void main() {
       expect(store.ideas.single.text, 'بذرة قصة');
       expect(idea.linkedWritingId, entry.id);
       expect(entry.sourceIdeaId, idea.id);
+    });
+  });
+
+  group('BRD v1.4 schema 4', () {
+    test('DATA-001 schema3 backup migrates and preserves book', () async {
+      final store = MidadStore(useChannel: false);
+      await store.load();
+      final ok = await store.importJsonSafe(
+        '{"schemaVersion":3,"books":[{"id":"b1","title":"كتاب قديم"}],'
+        '"sessions":[],"quotes":[],"notes":[],"writings":[],"ideas":[],'
+        '"salonDrafts":[],"deletedItems":[],"prefs":{}}',
+      );
+      expect(ok, isTrue);
+      expect(store.books.single.title, 'كتاب قديم');
+      expect(store.exportJson(), contains('"format": "midad-backup"'));
+      expect(store.exportJson(), contains('"schemaVersion": 4'));
+    });
+    test(
+      'FIX-06 new backups carry SHA-256, legacy FNV-1a still imports',
+      () async {
+        const payloadKeys = [
+          'books',
+          'sessions',
+          'quotes',
+          'notes',
+          'writings',
+          'ideas',
+          'salonDrafts',
+          'deletedItems',
+          'assets',
+          'assetLinks',
+          'contentVersions',
+          'draftCheckpoints',
+          'diagnostics',
+          'operations',
+          'prefs',
+        ];
+        final store = MidadStore(useChannel: false);
+        await store.load();
+        store.upsertBook(Book(title: 'الأيام'));
+        final decoded = jsonDecode(store.exportJson()) as Map<String, dynamic>;
+        // New backups: declared SHA-256 with a full 64-hex checksum.
+        expect(decoded['checksumAlgorithm'], 'SHA-256');
+        expect(decoded['checksum'], matches(RegExp(r'^[0-9a-f]{64}$')));
+        final payload = <String, dynamic>{
+          for (final k in payloadKeys)
+            if (decoded.containsKey(k)) k: decoded[k],
+        };
+        expect(decoded['checksum'], MidadStore.checksumOf(payload));
+
+        // Legacy backup (pre-1.3.0 shape): 8-hex FNV-1a, no algorithm field.
+        final legacy = Map<String, dynamic>.from(decoded)
+          ..remove('checksumAlgorithm')
+          ..['checksum'] = MidadStore.legacyChecksumOf(payload);
+        expect(legacy['checksum'], matches(RegExp(r'^[0-9a-f]{8}$')));
+        final restored = MidadStore(useChannel: false);
+        await restored.load();
+        expect(await restored.importJsonSafe(jsonEncode(legacy)), isTrue);
+        expect(restored.books.single.title, 'الأيام');
+
+        // Legacy schema-3-shaped payload (no schema-4 keys) with FNV-1a.
+        final schema3 = Map<String, dynamic>.from(legacy)
+          ..removeWhere(
+            (k, _) => [
+              'assets',
+              'assetLinks',
+              'contentVersions',
+              'draftCheckpoints',
+              'diagnostics',
+              'operations',
+            ].contains(k),
+          );
+        final schema3Payload = <String, dynamic>{
+          for (final k in payloadKeys)
+            if (schema3.containsKey(k)) k: schema3[k],
+        };
+        schema3['checksum'] = MidadStore.legacyChecksumOf(schema3Payload);
+        final restored3 = MidadStore(useChannel: false);
+        await restored3.load();
+        expect(await restored3.importJsonSafe(jsonEncode(schema3)), isTrue);
+        expect(restored3.books.single.title, 'الأيام');
+
+        // No downgrade: declaring SHA-256 with a legacy-shaped checksum,
+        // or declaring an unknown algorithm, is refused and data is kept.
+        final downgraded = Map<String, dynamic>.from(decoded)
+          ..['checksum'] = MidadStore.legacyChecksumOf(payload);
+        expect(await restored.importJsonSafe(jsonEncode(downgraded)), isFalse);
+        final unknown = Map<String, dynamic>.from(decoded)
+          ..['checksumAlgorithm'] = 'MD5';
+        expect(await restored.importJsonSafe(jsonEncode(unknown)), isFalse);
+        expect(restored.books.single.title, 'الأيام');
+      },
+    );
+    test('FIX-02/FIX-03 version, docs and CI stay aligned at 1.3.0+5', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('version: 1.3.0+5'));
+      expect(AppConfig.version, '1.3.0');
+      expect(MidadStore.schemaVersion, 4);
+      final workflow = File('.github/workflows/build-apk.yml')
+          .readAsStringSync();
+      // Release version is derived from pubspec, never hardcoded stale.
+      expect(workflow, contains('pubspec.yaml'));
+      expect(workflow, isNot(contains('v1.1.0')));
+      expect(workflow, isNot(contains('schema 3')));
+      final architecture = File('docs/data_architecture.md').readAsStringSync();
+      expect(architecture, contains('**schema 4**'));
+      expect(architecture, contains('checksumAlgorithm: SHA-256'));
+      expect(architecture, isNot(contains('**schema 3**')));
+      final readme = File('README.md').readAsStringSync();
+      expect(readme, contains('1.3.0'));
+      expect(readme, isNot(contains('1.2.0')));
+    });
+    test(
+      'SEARCH-001 asset metadata and META-001 book fields searchable',
+      () async {
+        final store = MidadStore(useChannel: false);
+        await store.load();
+        store.upsertBook(Book(title: 'أصل', translator: 'إبراهيم'));
+        store.replaceAssets([
+          {'id': 'a1', 'displayName': 'مخطوطة', 'caption': 'صفحة نادرة'},
+        ], []);
+        expect(store.globalSearch('ابراهيم', 'books'), isNotEmpty);
+        expect(store.globalSearch('نادره', 'assets'), isNotEmpty);
+      },
+    );
+    test('WRITE-001 checkpoint and WRITE-002 bounded versions', () async {
+      final store = MidadStore(useChannel: false);
+      await store.load();
+      store.saveCheckpoint('w1', 'عنوان', 'مسودة');
+      expect(store.checkpointFor('w1')?['body'], 'مسودة');
+      for (var i = 0; i < 25; i++) {
+        store.snapshotVersion('writing', 'w1', {'body': '$i'}, 'checkpoint');
+      }
+      expect(store.contentVersions.length, 20);
+    });
+
+    test(
+      'Gemini risks: checkpoint binding, diagnostics redaction, future backup',
+      () async {
+        final store = MidadStore(useChannel: false);
+        await store.load();
+        store.saveCheckpoint(
+          'w-risk',
+          'مسودة',
+          'نص خاص',
+          baseTitle: 'أصل',
+          baseBody: 'نص أصلي',
+          sessionId: 'session-1',
+        );
+        final checkpoint = store.checkpointFor('w-risk')!;
+        expect(checkpoint['sessionId'], 'session-1');
+        expect(checkpoint['baseSha256'], hasLength(64));
+        expect(checkpoint['draftSha256'], hasLength(64));
+        expect(checkpoint['baseLength'], isPositive);
+        expect(checkpoint['draftLength'], isPositive);
+        expect(store.writings.any((w) => w.id == 'w-risk'), isFalse);
+
+        store.logDiagnostic('نص خاص جدًا!', 'restore /tmp/private/book.pdf');
+        expect(store.diagnostics.first['code'], 'unknown');
+        expect(
+          store.diagnostics.first['operation'],
+          isNot(contains('private')),
+        );
+        expect(store.exportJson(), isNot(contains('/tmp/private')));
+
+        final future = await store.importJsonSafe(
+          '{"schemaVersion":99,"books":[],"sessions":[],"quotes":[],'
+          '"notes":[],"writings":[],"ideas":[],"salonDrafts":[],"prefs":{}}',
+        );
+        expect(future, isFalse);
+        expect(store.checkpointFor('w-risk'), isNotNull);
+      },
+    );
+    test(
+      'Gemini risks: version pruning preserves head, pinned, last valid',
+      () async {
+        final store = MidadStore(useChannel: false);
+        await store.load();
+        store.snapshotVersion('writing', 'w-prune', {
+          'title': 'قديم صالح',
+          'body': 'أقدم نسخة صالحة',
+        }, 'manual');
+        store.snapshotVersion(
+          'writing',
+          'w-prune',
+          {'title': 'مثبت', 'body': 'لا يحذف'},
+          'manual',
+          pinned: true,
+        );
+        for (var i = 0; i < 25; i++) {
+          store.snapshotVersion('writing', 'w-prune', {
+            'title': 'نسخة $i',
+            'body': 'نص $i',
+          }, 'autosaveCheckpoint');
+        }
+        final versions = store.contentVersions
+            .where((v) => v['recordId'] == 'w-prune')
+            .toList();
+        expect(versions.length, 20);
+        expect((versions.first['payload'] as Map)['body'], 'نص 24');
+        expect(
+          versions.any((v) => (v['payload'] as Map)['body'] == 'لا يحذف'),
+          isTrue,
+        );
+        expect(
+          versions.any(
+            (v) => (v['payload'] as Map)['body'] == 'أقدم نسخة صالحة',
+          ),
+          isTrue,
+        );
+        final before = versions.length;
+        store.snapshotVersion('writing', 'w-prune', {
+          'title': 'نسخة 24',
+          'body': 'نص 24',
+        }, 'autosaveCheckpoint');
+        expect(
+          store.contentVersions.where((v) => v['recordId'] == 'w-prune').length,
+          before,
+        );
+      },
+    );
+    test('Gemini risks: Arabic search does not mutate display text', () async {
+      final store = MidadStore(useChannel: false);
+      await store.load();
+      const displayTitle = 'إِبْرَاهِيم والمدينة';
+      store.upsertBook(Book(title: displayTitle, author: 'مؤلف'));
+      expect(store.globalSearch('ابراهيم المدينه', 'books'), isNotEmpty);
+      expect(store.books.first.title, displayTitle);
     });
   });
 }

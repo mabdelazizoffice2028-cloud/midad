@@ -29,6 +29,13 @@ families in `lib/core/widgets/cards/`; inputs, chips (category/status/tag/
 filter distinct), overlays (dialogs/sheets), states (loading skeleton/
 empty/error/success), headers (26/22/18). Developer Component Showcase:
 Settings > About Midad (tap or long-press), both themes.
-Motion: quiet fades, Reduced Motion setting + system disableAnimations.
+Motion: one language in `app_motion.dart` — RTL-aware fade+slide page
+transitions (installed via ThemeData for every route), staggered
+`FadeSlideIn` section entrances, animated progress bars, cross-fading
+shell destinations and quote browsing. The in-app Reduced Motion
+preference is folded into `MediaQuery.disableAnimations` at the app
+root, so it and the system setting both make every animation instant.
+Launch screen colours match the palette (Warm Ivory / Dark Blue Gray),
+in the Android launch drawables and the Flutter splash alike.
 Sound: subtle tick on navigation/buttons only (SystemSound), toggle in
 Settings; never during reading/writing/scrolling. Haptics toggle.

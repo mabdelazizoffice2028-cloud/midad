@@ -3,19 +3,31 @@ import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../quotes/quotes_screen.dart';
+import '../v14/v14_hub.dart';
 import '../writing/writing_screen.dart';
 
 /// My Desk in the exact BRD §8.2 order.
 class HomeScreen extends StatefulWidget {
   final MidadStore store;
   final void Function(int) goTo;
-  const HomeScreen({super.key, required this.store, required this.goTo});
+
+  /// Injectable for deterministic golden tests; defaults to now.
+  final DateTime Function()? clock;
+  const HomeScreen({
+    super.key,
+    required this.store,
+    required this.goTo,
+    this.clock,
+  });
   @override
   State<HomeScreen> createState() => _HomeState();
 }
@@ -25,7 +37,7 @@ class _HomeState extends State<HomeScreen> {
   int quoteBrowse = 0;
 
   String get greeting {
-    final h = DateTime.now().hour;
+    final h = (widget.clock?.call() ?? DateTime.now()).hour;
     if (h < 5) return AppStrings.goodNight;
     if (h < 12) return AppStrings.goodMorning;
     if (h < 17) return AppStrings.goodAfternoon;
@@ -58,33 +70,104 @@ class _HomeState extends State<HomeScreen> {
                 ...store.writings,
               ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt))).first;
         final planBook = store.bookById(store.prefs.planBookId);
+        final textTheme = Theme.of(context).textTheme;
         return ListView(
           key: const PageStorageKey('desk'),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.page),
           children: [
-            // 1. Editorial welcome
-            Text(
-              '$greeting، ${AppConfig.ownerFirstName}',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: p.heading,
-                height: 1.4,
+            // 1. Editorial welcome — a calm hero panel: date first as a
+            // quiet pill, then the greeting at display size, the literary
+            // line, and whose library this is. Order is unchanged.
+            FadeSlideIn(
+              index: 0,
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [
+                      p.softSurface.withValues(alpha: 0.75),
+                      p.surfaceAlt.withValues(alpha: 0.45),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  border: Border.all(color: p.border.withValues(alpha: 0.6)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.surface.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.calendar_month_outlined,
+                                  size: 16,
+                                  color: p.primary,
+                                ),
+                                const SizedBox(width: AppSpacing.xs + 2),
+                                Text(
+                                  fmtDate(
+                                    widget.clock?.call() ?? DateTime.now(),
+                                  ),
+                                  style: textTheme.labelMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              '$greeting، ${AppConfig.ownerFirstName}',
+                              style: textTheme.displayLarge,
+                            ),
+                          ),
+                          Text(
+                            AppStrings.literaryLine,
+                            style: textTheme.bodyLarge,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            AppStrings.libraryOf(AppConfig.ownerName),
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: p.surface.withValues(alpha: 0.75),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.auto_stories_outlined,
+                        size: 28,
+                        color: p.primary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            Text(
-              fmtDate(DateTime.now()),
-              style: TextStyle(color: p.muted, fontSize: 16),
-            ),
-            Text(
-              AppStrings.literaryLine,
-              style: TextStyle(color: p.text, fontSize: 18, height: 1.7),
-            ),
-            Text(
-              AppStrings.libraryOf(AppConfig.ownerName),
-              style: TextStyle(color: p.muted),
-            ),
-            const SizedBox(height: 20),
             // 2. Currently reading
             const SectionHeader(
               title: AppStrings.currentlyReading,
@@ -92,6 +175,7 @@ class _HomeState extends State<HomeScreen> {
             ),
             if (reading.isEmpty)
               EmptyState(
+                title: AppStrings.deskEmptyTitle,
                 message: AppStrings.deskEmptyBody,
                 icon: Icons.menu_book_outlined,
                 actionLabel: AppStrings.library,
@@ -99,66 +183,60 @@ class _HomeState extends State<HomeScreen> {
               )
             else
               for (final book in reading)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: BaseCard(
-                    onTap: () => openBook(context, store, book),
-                    child: Row(
-                      children: [
-                        BookCover(
-                          title: book.title,
-                          author: book.author,
-                          colorIndex: book.coverColor,
-                          width: 64,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                book.title,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.heading,
-                                ),
-                              ),
-                              Text(
-                                book.author,
-                                style: TextStyle(color: p.muted),
-                              ),
-                              if (book.pages > 0) ...[
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: book.progress,
-                                  minHeight: 7,
-                                  borderRadius: BorderRadius.circular(99),
-                                  backgroundColor: p.softSurface,
-                                  color: p.primary,
-                                ),
-                                Text(
-                                  AppStrings.bookProgress(
-                                    book.currentPage,
-                                    book.pages,
-                                    book.progressPercent,
+                FadeSlideIn(
+                  index: 1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: BaseCard(
+                      onTap: () => openBook(context, store, book),
+                      child: Row(
+                        children: [
+                          V14(store).coverWidget(book, width: 72),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(book.title, style: textTheme.titleMedium),
+                                Text(book.author, style: textTheme.bodySmall),
+                                if (book.pages > 0) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Semantics(
+                                    label: AppStrings.bookProgress(
+                                      book.currentPage,
+                                      book.pages,
+                                      book.progressPercent,
+                                    ),
+                                    child: MidadProgressBar(
+                                      value: book.progress,
+                                    ),
                                   ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    AppStrings.bookProgress(
+                                      book.currentPage,
+                                      book.pages,
+                                      book.progressPercent,
+                                    ),
+                                    style: textTheme.bodySmall,
+                                  ),
+                                ],
+                                Text(
+                                  '${AppStrings.sortLastActivity}: ${fmtDate(book.lastActivity)}',
+                                  style: textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                MidadPrimaryButton(
+                                  label: AppStrings.continueReading,
+                                  height: 40,
+                                  onPressed: () =>
+                                      openBook(context, store, book),
                                 ),
                               ],
-                              Text(
-                                '${AppStrings.sortLastActivity}: ${fmtDate(book.lastActivity)}',
-                                style: TextStyle(color: p.muted, fontSize: 12),
-                              ),
-                              const SizedBox(height: 8),
-                              MidadPrimaryButton(
-                                label: AppStrings.continueReading,
-                                height: 36,
-                                onPressed: () => openBook(context, store, book),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -180,17 +258,37 @@ class _HomeState extends State<HomeScreen> {
                 ),
               )
             else ...[
-              QuoteCard(
-                text: shownQuote.text,
-                author: shownQuote.author,
-                source: shownQuote.source,
-                page: shownQuote.page,
-                fontSize: store.prefs.readingTextSize,
-                onTap: () => Navigator.push(
+              AnimatedSwitcher(
+                duration: AppMotion.duration(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        QuoteFormPage(store: store, existing: shownQuote),
+                  store.prefs.reducedMotion,
+                  AppMotion.normal,
+                ),
+                switchInCurve: AppMotion.curve,
+                switchOutCurve: AppMotion.exitCurve,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: QuoteCard(
+                  key: ValueKey(shownQuote.id),
+                  text: shownQuote.text,
+                  author: shownQuote.author,
+                  source: shownQuote.source,
+                  page: shownQuote.page,
+                  fontSize: store.prefs.readingTextSize,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          QuoteFormPage(store: store, existing: shownQuote),
+                    ),
                   ),
                 ),
               ),
@@ -220,7 +318,7 @@ class _HomeState extends State<HomeScreen> {
               ),
             ],
             // 4. Three statistics
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 Expanded(
@@ -230,7 +328,7 @@ class _HomeState extends State<HomeScreen> {
                     icon: Icons.check_circle_outline,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: StatisticCard(
                     value: '${stats.pages}',
@@ -238,7 +336,7 @@ class _HomeState extends State<HomeScreen> {
                     icon: Icons.menu_book_outlined,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: StatisticCard(
                     value: AppStrings.minutesShort(stats.minutes),
@@ -259,6 +357,7 @@ class _HomeState extends State<HomeScreen> {
                   TextField(
                     controller: ideaCtl,
                     maxLines: 3,
+                    onChanged: (_) => setState(() {}),
                     style: TextStyle(
                       fontSize: store.prefs.writingTextSize,
                       height: 1.8,
@@ -267,7 +366,17 @@ class _HomeState extends State<HomeScreen> {
                       hintText: AppStrings.quickIdeaHint,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  if (ideaCtl.text.trim().isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        AppStrings.wordCountLabel(countWords(ideaCtl.text)),
+                        style: textTheme.labelSmall,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
                   SizedBox(
                     width: double.infinity,
                     child: MidadPrimaryButton(
@@ -323,17 +432,13 @@ class _HomeState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (planBook == null && store.prefs.nextPlan.isEmpty)
-                    Text(AppStrings.noPlan, style: TextStyle(color: p.muted))
+                    Text(
+                      AppStrings.noPlan,
+                      style: textTheme.bodyMedium?.copyWith(color: p.muted),
+                    )
                   else ...[
                     if (planBook != null)
-                      Text(
-                        planBook.title,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: p.heading,
-                        ),
-                      ),
+                      Text(planBook.title, style: textTheme.titleMedium),
                     if (store.prefs.nextPlan.isNotEmpty)
                       Text(store.prefs.nextPlan),
                     if (store.prefs.planPageTarget > 0)
@@ -343,7 +448,7 @@ class _HomeState extends State<HomeScreen> {
                     if (store.prefs.nextPlanDate != null)
                       Text(fmtDate(store.prefs.nextPlanDate!)),
                   ],
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
                       MidadSecondaryButton(
@@ -368,7 +473,7 @@ class _HomeState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
           ],
         );
       },
