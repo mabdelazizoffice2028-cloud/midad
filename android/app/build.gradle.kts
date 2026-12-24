@@ -39,6 +39,12 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            excludes += setOf("lib/x86/**", "lib/x86_64/**")
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keyPropsFile.exists()) {
