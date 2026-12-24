@@ -36,7 +36,7 @@ jobs:
         run: flutter build apk --release --target-platform android-arm,android-arm64
       - name: Verify APK native libraries and unsigned state
         run: |
-          APK=build/app/outputs/flutter-apk/app-release-unsigned.apk
+          APK=build/app/outputs/flutter-apk/app-release.apk
           test -f "$APK" || { echo "::error::Unsigned APK not found"; ls -la build/app/outputs/flutter-apk/; exit 1; }
           LIST="$(unzip -l "$APK")"
           echo "$LIST" | grep -E 'lib/(armeabi-v7a|arm64-v8a)/' || true
@@ -55,5 +55,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: midad-unsigned-apk
-          path: build/app/outputs/flutter-apk/app-release-unsigned.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
