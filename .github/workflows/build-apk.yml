@@ -1,7 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,24 +19,20 @@ jobs:
               os.makedirs(os.path.dirname(path), exist_ok=True)
               open(path, 'wb').write(base64.b64decode(data))
           PYEOF
-      - name: Restore release signing (stable key from secrets)
-        env:
-          KEYSTORE_B64: ${{ secrets.MIDAD_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.MIDAD_KEYSTORE_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Missing MIDAD_KEYSTORE_B64 secret - refusing debug signing"; exit 1; fi
-          echo "$KEYSTORE_B64" | base64 -d > android/midad-release.keystore
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=midad\nstoreFile=midad-release.keystore\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      # Review item 2-1: build the Flutter engine for 32-bit and 64-bit
-      # ARM so the APK actually runs on 32-bit phones instead of
-      # installing and crashing on launch.
-      - run: flutter build apk --release --target-platform android-arm,android-arm64
-      - name: Verify APK native libraries
+      # Build deliberately unsigned: the stable release keystore/password
+      # never leave the owner's machine. The unsigned APK is downloaded
+      # and signed locally with apksigner using the existing key.
+      - name: Build unsigned release APK (arm + arm64)
+        env:
+          MIDAD_UNSIGNED_CI: 'true'
+        run: flutter build apk --release --target-platform android-arm,android-arm64
+      - name: Verify APK native libraries and unsigned state
         run: |
-          APK=build/app/outputs/flutter-apk/app-release.apk
+          APK=build/app/outputs/flutter-apk/app-release-unsigned.apk
+          test -f "$APK" || { echo "::error::Unsigned APK not found"; ls -la build/app/outputs/flutter-apk/; exit 1; }
           LIST="$(unzip -l "$APK")"
           echo "$LIST" | grep -E 'lib/(armeabi-v7a|arm64-v8a)/' || true
           for abi in armeabi-v7a arm64-v8a; do
@@ -46,20 +42,13 @@ jobs:
           if echo "$LIST" | grep -qE 'lib/(x86|x86_64)/'; then
             echo "::error::APK contains x86 libraries the engine was not built for"; exit 1
           fi
+          if echo "$LIST" | grep -qiE 'META-INF/.*\.(RSA|DSA|EC|SF)$'; then
+            echo "::error::APK unexpectedly contains a v1 signature"; exit 1
+          fi
+          sha256sum "$APK"
+          ls -l "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: midad-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-      - name: Publish APK release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build/app/outputs/flutter-apk/app-release.apk Midad.apk
-          # Version comes from pubspec.yaml (single source of truth, kept
-          # in sync with AppConfig.version and README) so the release tag
-          # and notes can never drift from the built APK again.
-          VERSION="$(sed -n 's/^version: *\([0-9][0-9.]*\)+.*/\1/p' pubspec.yaml)"
-          BUILD="$(sed -n 's/^version: *[0-9.]*+\([0-9][0-9]*\).*/\1/p' pubspec.yaml)"
-          if [ -z "$VERSION" ] || [ -z "$BUILD" ]; then echo "::error::Could not parse version from pubspec.yaml"; exit 1; fi
-          NOTES="Midad $VERSION+$BUILD - BRD v1.4: Amiri, four sections, schema 4, SHA-256 backup checksum (legacy FNV-1a backups still restore)"
-          gh release create "v$VERSION" Midad.apk --title "Midad $VERSION" --notes "$NOTES" || gh release upload "v$VERSION" Midad.apk --clobber
+          name: midad-unsigned-apk
+          path: build/app/outputs/flutter-apk/app-release-unsigned.apk
+          if-no-files-found: error
