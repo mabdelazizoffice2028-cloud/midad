@@ -70,7 +70,17 @@ void main() {
       final gradle = File('android/app/build.gradle.kts').readAsStringSync();
       expect(gradle, contains('abiFilters'));
       expect(gradle, contains('"armeabi-v7a", "arm64-v8a"'));
-      expect(gradle, isNot(contains('x86_64')));
+      // x86 names may appear only as packaging exclusions that keep
+      // those libraries out of the APK, never as a shipped ABI.
+      expect(
+        gradle,
+        contains('excludes += setOf("lib/x86/**", "lib/x86_64/**")'),
+      );
+      final withoutExclusions = gradle.replaceAll(
+        'excludes += setOf("lib/x86/**", "lib/x86_64/**")',
+        '',
+      );
+      expect(withoutExclusions, isNot(contains('x86')));
       // Identity is unchanged.
       expect(gradle, contains('applicationId = "com.mustafa.midad"'));
     });
