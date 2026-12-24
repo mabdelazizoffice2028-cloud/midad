@@ -282,7 +282,7 @@ class MidadReminderReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION") Notification.Builder(context)
         }
         val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_midad)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))

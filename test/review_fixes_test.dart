@@ -433,7 +433,7 @@ void main() {
           .readAsStringSync();
       expect(manifest, contains('android:roundIcon="@mipmap/ic_launcher"'));
       final main = File(
-        'android/app/src/main/kotlin/com/mustafa/midad/MainActivity.kt',
+        'android/app/src/main/kotlin/com/mustafa/midad/ReminderReceiver.kt',
       ).readAsStringSync();
       expect(main, contains('R.drawable.ic_stat_midad'));
       expect(main, isNot(contains('ic_dialog_info')));
