@@ -3,11 +3,12 @@
 ///
 /// Imported documents are untrusted input: the MIME type is decided from
 /// the file signature, never from the filename extension alone, and a
-/// signature/extension mismatch is rejected with a clear Arabic reason.
+/// signature/extension mismatch is rejected with a typed code.
 /// Supported supplementary types (§12.3.1): JPEG/PNG/WebP images, PDF,
 /// plain TXT, DOCX; EPUB is accepted as a primary digital-book file.
 library;
 
+import '../file_signature.dart';
 import 'managed_asset.dart';
 
 /// A detected, supported file type.
@@ -22,14 +23,23 @@ class AssetTypeInfo {
   bool get isImage => kind == AssetKind.image;
 }
 
-/// Outcome of validating one candidate file.
+enum AssetRejectionCode {
+  unsupportedExtension,
+  emptyFile,
+  unknownSignature,
+  signatureMismatch,
+  imageRequired,
+}
+
+/// Outcome of validating one candidate file. Presentation maps
+/// [rejection] to the exact existing Arabic copy.
 class AssetValidation {
   final AssetTypeInfo? type;
-
-  /// Arabic, user-facing rejection reason; null when [isValid].
-  final String? error;
-  const AssetValidation.ok(this.type) : error = null;
-  const AssetValidation.rejected(this.error) : type = null;
+  final AssetRejectionCode? rejection;
+  final String? extension;
+  const AssetValidation.ok(this.type) : rejection = null, extension = null;
+  const AssetValidation.rejected(this.rejection, {this.extension})
+    : type = null;
   bool get isValid => type != null;
 }
 
@@ -75,13 +85,8 @@ String extensionOf(String filename) {
   return dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
 }
 
-bool _startsWith(List<int> bytes, List<int> signature, [int offset = 0]) {
-  if (bytes.length < offset + signature.length) return false;
-  for (var i = 0; i < signature.length; i++) {
-    if (bytes[offset + i] != signature[i]) return false;
-  }
-  return true;
-}
+bool _startsWith(List<int> bytes, List<int> signature, [int offset = 0]) =>
+    signatureStartsWith(bytes, signature, offset);
 
 /// Detects the real type from the leading bytes, or null when the
 /// signature matches no supported type. ZIP-based formats (DOCX/EPUB)
@@ -89,24 +94,15 @@ bool _startsWith(List<int> bytes, List<int> signature, [int offset = 0]) {
 /// [validateAsset]; plain text has no signature and is recognised by the
 /// absence of NUL/control bytes in the sampled head.
 AssetTypeInfo? detectSignature(List<int> head) {
-  if (_startsWith(head, const [0xFF, 0xD8, 0xFF])) return _jpeg;
-  if (_startsWith(head, const [
-    0x89,
-    0x50,
-    0x4E,
-    0x47,
-    0x0D,
-    0x0A,
-    0x1A,
-    0x0A,
-  ])) {
-    return _png;
-  }
-  if (_startsWith(head, const [0x52, 0x49, 0x46, 0x46]) && // RIFF
-      _startsWith(head, const [0x57, 0x45, 0x42, 0x50], 8)) {
-    // WEBP
-    return _webp;
-  }
+  final image = sniffImageMime(
+    head,
+    strictPngSignature: true,
+    includeGif: false,
+    includeSvg: false,
+  );
+  if (image == 'image/jpeg') return _jpeg;
+  if (image == 'image/png') return _png;
+  if (image == 'image/webp') return _webp;
   if (_startsWith(head, const [0x25, 0x50, 0x44, 0x46, 0x2D])) return _pdf;
   if (_startsWith(head, const [0x50, 0x4B, 0x03, 0x04])) {
     return _docx; // ZIP container; refined by extension in validateAsset.
@@ -138,18 +134,16 @@ AssetValidation validateAsset({
   final claimed = _byExtension[ext];
   if (claimed == null) {
     return AssetValidation.rejected(
-      'نوع الملف «.$ext» غير مدعوم. الأنواع المدعومة: صور JPG وPNG وWebP، '
-      'وملفات PDF وTXT وDOCX وEPUB.',
+      AssetRejectionCode.unsupportedExtension,
+      extension: ext,
     );
   }
   if (head.isEmpty) {
-    return const AssetValidation.rejected('الملف فارغ ولا يمكن إرفاقه.');
+    return const AssetValidation.rejected(AssetRejectionCode.emptyFile);
   }
   final detected = detectSignature(head);
   if (detected == null) {
-    return const AssetValidation.rejected(
-      'تعذّر التحقق من محتوى الملف؛ يبدو تالفًا أو من نوع غير مدعوم.',
-    );
+    return const AssetValidation.rejected(AssetRejectionCode.unknownSignature);
   }
   // DOCX and EPUB are both ZIP containers; the extension decides which.
   final isZip = detected.mimeType == _docx.mimeType;
@@ -158,14 +152,12 @@ AssetValidation validateAsset({
       : detected;
   if (resolved.mimeType != claimed.mimeType) {
     return AssetValidation.rejected(
-      'محتوى الملف لا يطابق امتداده «.$ext»؛ تم رفضه حفاظًا على سلامة '
-      'المكتبة. تأكد من الملف ثم حاول مرة أخرى.',
+      AssetRejectionCode.signatureMismatch,
+      extension: ext,
     );
   }
   if (imagesOnly && !resolved.isImage) {
-    return const AssetValidation.rejected(
-      'اختر صورة من نوع JPG أو PNG أو WebP.',
-    );
+    return const AssetValidation.rejected(AssetRejectionCode.imageRequired);
   }
   return AssetValidation.ok(resolved);
 }

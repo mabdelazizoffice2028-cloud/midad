@@ -12,6 +12,7 @@ import '../../core/utils/format.dart';
 import '../models/models.dart';
 import '../security/backup_crypto.dart';
 import '../security/pin_attempts.dart';
+import '../../domain/repositories/library_repository.dart';
 
 /// One preserved copy of data that failed validation on load (review
 /// item 2-4). The raw text stays in SharedPreferences under [key] (or in
@@ -50,7 +51,7 @@ class CorruptBackupInfo {
 
 /// Local, offline persistence (schema 4). Single JSON document in Android
 /// SharedPreferences via channel `midad/prefs`; no INTERNET permission.
-class MidadStore extends ChangeNotifier {
+class MidadStore extends ChangeNotifier implements LibraryRepository {
   MidadStore({this.useChannel = true});
   final bool useChannel;
   static const MethodChannel _channel = MethodChannel('midad/prefs');
@@ -105,6 +106,7 @@ class MidadStore extends ChangeNotifier {
 
   String? lastSafetyBackup;
   MidadPreferences prefs = MidadPreferences();
+  @override
   final List<Book> books = [];
   final List<ReadingSession> sessions = [];
   final List<Quote> quotes = [];
@@ -696,6 +698,14 @@ class MidadStore extends ChangeNotifier {
   }
 
   /// Human-readable backup document; format and checksum unchanged.
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   String exportJson() => _encodeDocument(pretty: true);
 
   /// The same document without indentation for the on-device copy:
@@ -962,6 +972,14 @@ class MidadStore extends ChangeNotifier {
 
   /// Restore with safety backup + rollback (BRD §11.3). Atomic in effect:
   /// data swaps only after full validation; a failed save rolls back.
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   Future<bool> importJsonSafe(String raw) async {
     final decoded = _decodeValidBackup(raw);
     if (decoded == null) return false;
@@ -1016,6 +1034,14 @@ class MidadStore extends ChangeNotifier {
   List<Book> get readingBooks =>
       books.where((b) => b.readingStatus == ReadingStatus.reading).toList();
 
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   Book? bookById(String? id) {
     for (final b in books) {
       if (b.id == id) return b;
@@ -1023,6 +1049,14 @@ class MidadStore extends ChangeNotifier {
     return null;
   }
 
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   bool isDuplicate(Book candidate) => books.any(
     (b) =>
         b.id != candidate.id &&
@@ -1030,6 +1064,14 @@ class MidadStore extends ChangeNotifier {
         normalizeArabic(b.author) == normalizeArabic(candidate.author),
   );
 
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   void upsertBook(Book book) {
     _normalizeBook(book);
     final i = books.indexWhere((b) => b.id == book.id);
@@ -1044,6 +1086,14 @@ class MidadStore extends ChangeNotifier {
   /// Book deletion choices (BRD §12.4): book only, or book + related.
   /// Everything goes to Recently Deleted; sessions are kept either way
   /// unless related deletion is chosen (then they move too via payload).
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   void deleteBook(String id, {bool includeRelated = false}) {
     final i = books.indexWhere((b) => b.id == id);
     if (i < 0) return;
@@ -1105,6 +1155,14 @@ class MidadStore extends ChangeNotifier {
   }
 
   /// Independent progress update (BRD §5.8), no session required.
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
+  @override
   void setProgress(Book book, int page) {
     book.currentPage = page;
     book.lastOpenedAt = DateTime.now();

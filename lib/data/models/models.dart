@@ -1,4 +1,4 @@
-import '../../core/strings/app_strings.dart';
+import '../../core/utils/id_generator.dart';
 
 /// Data models (schema 4; schema 3 and earlier migrate in store). Ownership and reading status are independent
 /// fields (BRD §5.3); legacy schema-2 `status` migrates in [Book.fromJson].
@@ -7,32 +7,21 @@ enum OwnershipStatus { owned, wishlist, borrowed, other }
 
 enum ReadingStatus { notStarted, reading, finished }
 
+/// Stored-name parsing stays with the domain enums; display labels live
+/// in core/strings/model_labels.dart.
 extension OwnershipLabel on OwnershipStatus {
-  String get label => switch (this) {
-    OwnershipStatus.owned => AppStrings.statusOwned,
-    OwnershipStatus.wishlist => AppStrings.statusWishlist,
-    OwnershipStatus.borrowed => AppStrings.ownershipBorrowed,
-    OwnershipStatus.other => AppStrings.ownershipOther,
-  };
   static OwnershipStatus fromName(String? n) => OwnershipStatus.values
       .firstWhere((e) => e.name == n, orElse: () => OwnershipStatus.owned);
 }
 
 extension ReadingLabel on ReadingStatus {
-  String get label => switch (this) {
-    ReadingStatus.notStarted => AppStrings.readingNotStarted,
-    ReadingStatus.reading => AppStrings.readingNow,
-    ReadingStatus.finished => AppStrings.readingFinished,
-  };
   static ReadingStatus fromName(String? n) => ReadingStatus.values.firstWhere(
     (e) => e.name == n,
     orElse: () => ReadingStatus.notStarted,
   );
 }
 
-int _idCounter = 0;
-String newId() =>
-    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${(_idCounter++).toRadixString(36)}';
+String newId() => IdGenerator.next();
 
 DateTime? _dateOrNull(Object? v) => v is String ? DateTime.tryParse(v) : null;
 String _str(Object? v) => v is String ? v : '';
@@ -400,11 +389,6 @@ class BookNote {
 }
 
 enum WritingKind { entry, spark }
-
-extension WritingKindLabel on WritingKind {
-  String get label =>
-      this == WritingKind.entry ? AppStrings.kindEntry : AppStrings.kindSpark;
-}
 
 class WritingEntry {
   String id;

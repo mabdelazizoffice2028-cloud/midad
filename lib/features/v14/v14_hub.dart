@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../../core/strings/asset_failure_strings.dart';
+
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -13,6 +16,7 @@ import '../reader/reader.dart';
 import '../reliability/diagnostics_screen.dart';
 import '../reliability/version_history_screen.dart';
 import '../../data/reliability/reliability.dart';
+import '../../data/platform/file_picker_adapter.dart';
 
 /// Integration layer for BRD v1.4. Existing identity/navigation untouched.
 class V14 {
@@ -159,7 +163,7 @@ class V14 {
           for (final asset in [...result.imported, ...result.reused])
             AssetImportFailure(
               asset.originalName,
-              'تعذر حفظ بيانات الملف داخل مداد.',
+              AssetFailureCode.metadataSaveFailed,
             ),
         ],
         cancelled: result.cancelled,
@@ -175,7 +179,7 @@ class V14 {
         'تم استيراد ${result.imported.length + result.reused.length}، '
         'تخطي ${result.skippedDuplicates.length}، '
         'فشل ${result.failures.length}'
-        '${result.failures.isEmpty ? '' : ': ${result.failures.map((f) => '${f.filename} (${f.reason})').join('؛ ')}'}',
+        '${result.failures.isEmpty ? '' : ': ${result.failures.map((f) => '${f.filename} (${assetFailureMessage(f)})').join('؛ ')}'}',
       );
     }
     return result;
@@ -830,7 +834,7 @@ class V14 {
   Future<void> restorePackage(BuildContext context) async {
     // Item 3-9: pick by path and stream the package from disk; the
     // whole ZIP is never loaded into memory.
-    final picked = await FilePicker.pickFiles(
+    final picked = await const SystemFilePickerAdapter().pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
       withData: false,

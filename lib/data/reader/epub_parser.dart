@@ -8,6 +8,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:xml/xml.dart';
 
+import '../file_signature.dart';
 import 'reader_models.dart';
 
 /// Safe, offline EPUB parser (BRD v1.4 §5.7.1–§5.7.2).
@@ -746,56 +747,17 @@ class EpubParser {
       mediaType == 'text/html' ||
       mediaType.isEmpty;
 
-  bool _isSupportedImageType(String mediaType) => const {
-    'image/jpeg',
-    'image/png',
-    'image/gif',
-    'image/webp',
-    'image/svg+xml',
-  }.contains(mediaType);
+  bool _isSupportedImageType(String mediaType) =>
+      supportedEpubImageMimes.contains(mediaType);
 
   /// Magic-byte sniffing so a mislabelled or hostile entry is never handed
   /// to the image decoder as something it is not.
-  String? _sniffImageType(Uint8List b) {
-    if (b.length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) {
-      return 'image/jpeg';
-    }
-    if (b.length >= 8 &&
-        b[0] == 0x89 &&
-        b[1] == 0x50 &&
-        b[2] == 0x4E &&
-        b[3] == 0x47) {
-      return 'image/png';
-    }
-    if (b.length >= 6 &&
-        b[0] == 0x47 &&
-        b[1] == 0x49 &&
-        b[2] == 0x46 &&
-        b[3] == 0x38) {
-      return 'image/gif';
-    }
-    if (b.length >= 12 &&
-        b[0] == 0x52 &&
-        b[1] == 0x49 &&
-        b[2] == 0x46 &&
-        b[3] == 0x46 &&
-        b[8] == 0x57 &&
-        b[9] == 0x45 &&
-        b[10] == 0x42 &&
-        b[11] == 0x50) {
-      return 'image/webp';
-    }
-    final head = utf8
-        .decode(b.take(512).toList(), allowMalformed: true)
-        .trimLeft();
-    if ((head.startsWith('<svg') || head.startsWith('<?xml')) &&
-        head.contains('<svg')) {
-      // SVG is never rendered as markup; reported only, shown as a
-      // placeholder with its alt text.
-      return 'image/svg+xml';
-    }
-    return null;
-  }
+  String? _sniffImageType(Uint8List b) => sniffImageMime(
+    b,
+    strictPngSignature: false,
+    includeGif: true,
+    includeSvg: true,
+  );
 
   bool _languageIsRtl(String? language) {
     if (language == null) return false;

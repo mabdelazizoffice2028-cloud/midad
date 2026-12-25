@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/assets/assets.dart';
 import 'asset_ui_helpers.dart';
+import '../../core/utils/byte_format.dart';
 
 class ImagePreviewScreen extends StatefulWidget {
   final ManagedAsset asset;

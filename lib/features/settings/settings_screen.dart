@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/app_config.dart';
-import '../../core/notifications.dart';
+import '../../data/platform/reminder_service.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
@@ -18,6 +18,7 @@ import '../../data/security/backup_crypto.dart';
 import '../../data/security/pin_attempts.dart';
 import '../showcase/showcase_screen.dart';
 import '../v14/v14_hub.dart';
+import '../../data/platform/file_picker_adapter.dart';
 
 /// Exactly six settings groups (BRD §9.1).
 class SettingsScreen extends StatelessWidget {
@@ -869,7 +870,7 @@ class SettingsScreen extends StatelessWidget {
   /// pasted clipboard text). The file is decoded in chunks; validation,
   /// preview, safety backup and rollback are unchanged.
   Future<void> _restore(BuildContext context) async {
-    final picked = await FilePicker.pickFiles(
+    final picked = await const SystemFilePickerAdapter().pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json', 'txt'],
       withData: false,

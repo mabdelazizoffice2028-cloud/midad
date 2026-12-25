@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '../../core/utils/format.dart';
 import '../../data/assets/assets.dart';
 import 'asset_ui_helpers.dart';
+import '../../core/utils/byte_format.dart';
 
 enum AssetSort { newest, oldest, name, sizeDescending, sizeAscending }
 

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_elevation.dart';
 import '../../theme/app_radius.dart';
+import '../../theme/app_motion_tokens.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
 
 class BaseCard extends StatelessWidget {
   final Widget child;
@@ -61,17 +63,10 @@ class BookCover extends StatelessWidget {
     this.colorIndex = 0,
     this.width = 84,
   });
-  static const _colors = [
-    Color(0xFF7896B5),
-    Color(0xFF8FA58B),
-    Color(0xFFA79BC0),
-    Color(0xFFC2A878),
-    Color(0xFF5B7A99),
-    Color(0xFF9B8B7A),
-  ];
   @override
   Widget build(BuildContext context) {
-    final c = _colors[colorIndex.abs() % _colors.length];
+    final c = AppColors
+        .coverPalette[colorIndex.abs() % AppColors.coverPalette.length];
     final heading = context.palette.heading;
     return Semantics(
       label: title,
@@ -134,7 +129,7 @@ class BookCover extends StatelessWidget {
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Amiri',
+                      fontFamily: AppTypography.fontFamily,
                       fontSize: (width * 0.15).clamp(10, 16),
                       fontWeight: FontWeight.bold,
                       color: heading,
@@ -148,7 +143,7 @@ class BookCover extends StatelessWidget {
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Amiri',
+                        fontFamily: AppTypography.fontFamily,
                         fontSize: (width * 0.12).clamp(9, 13),
                         color: context.palette.muted,
                       ),
@@ -176,8 +171,8 @@ class MidadProgressBar extends StatelessWidget {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: reduced ? value : 0, end: value),
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 650),
-      curve: Curves.easeOutCubic,
+      duration: reduced ? Duration.zero : AppMotionTokens.progress,
+      curve: AppMotionTokens.curve,
       builder: (context, animated, _) => LinearProgressIndicator(
         value: animated.clamp(0, 1),
         minHeight: minHeight,

@@ -1,4 +1,8 @@
 import 'dart:convert';
+
+import 'package:midad/core/strings/asset_failure_strings.dart';
+import 'package:midad/core/utils/byte_format.dart';
+
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -222,7 +226,10 @@ void main() {
         parentId: 'b1',
       );
       expect(result.imported, isEmpty);
-      expect(result.failures.single.reason, contains('الحد الأقصى'));
+      expect(
+        assetFailureMessage(result.failures.single),
+        contains('الحد الأقصى'),
+      );
     });
 
     test('duplicate detection: skip / reuse / keep separate (§29.3)', () async {

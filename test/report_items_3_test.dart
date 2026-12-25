@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midad/core/notifications.dart';
+import 'package:midad/data/platform/reminder_service.dart';
 import 'package:midad/core/strings/app_strings.dart';
 import 'package:midad/data/models/models.dart';
 import 'package:midad/data/reliability/editor_draft_file.dart';
