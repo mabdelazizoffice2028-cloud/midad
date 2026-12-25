@@ -54,7 +54,9 @@
 
 ## Results
 - `flutter analyze`: No issues found.
-- `flutter test`: 173 passed, 1 failed (same pre-existing golden).
+- `flutter test`: 174 passed, 0 failed (after fixing the golden test's
+  non-deterministic last-activity date: test data now pins addedAt to
+  2026-12-24, matching the fixed clock; no app/visual change).
 - `pubspec.yaml` dependencies unchanged; version unchanged 1.3.0+5.
 
 ## Deferred with reasons (not silently omitted)
@@ -65,5 +67,7 @@
    highest schema/transaction risk; contract seam added first.
 3. Writing autosave / reading-session / settings backup controllers:
    timing and storage-key sensitive; needs characterization tests first.
-4. Golden visual failure predates refactor; needs owner-approved golden
-   regeneration under identical dimensions/font/locale/theme/data.
+4. Golden visual failure predated refactor and was root-caused to the
+   test using the real current date for last activity while the clock
+   was fixed at 2026-12-24; fixed by pinning test data dates, golden
+   image unchanged, test now passes.

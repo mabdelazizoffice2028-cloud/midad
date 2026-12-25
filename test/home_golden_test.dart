@@ -46,6 +46,7 @@ void main() {
         currentPage: 128,
         readingStatus: ReadingStatus.reading,
         coverColor: 0,
+        addedAt: DateTime(2026, 12, 24, 9),
       ),
     );
     store.upsertBook(
@@ -57,6 +58,7 @@ void main() {
         currentPage: 160,
         readingStatus: ReadingStatus.finished,
         coverColor: 3,
+        addedAt: DateTime(2026, 12, 24, 9),
       ),
     );
     store.upsertQuote(
