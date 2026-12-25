@@ -1,4 +1,4 @@
-import '../../data/models/models.dart';
+import '../../domain/enums/enums.dart';
 import 'app_strings.dart';
 
 /// Presentation labels for domain enums (PRD Phase 1). Exact Arabic copy

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app/app_session_coordinator.dart';
 import 'app/screens/load_error_screen.dart';
 import 'app/screens/splash_screen.dart';
-import 'data/platform/privacy_screen_adapter.dart';
+import 'app/dependency_injection.dart';
 import 'data/platform/reminder_service.dart';
 import 'core/strings/app_strings.dart';
 import 'core/theme/app_theme.dart';
@@ -17,23 +17,25 @@ import 'features/shell/app_shell.dart';
 /// Amiri only, Arabic RTL, four destinations, local data only.
 class MidadApp extends StatefulWidget {
   final MidadStore? store;
-  const MidadApp({super.key, this.store});
+  final MidadDependencies? dependencies;
+  const MidadApp({super.key, this.store, this.dependencies});
   @override
   State<MidadApp> createState() => _MidadAppState();
 }
 
 class _MidadAppState extends State<MidadApp> with WidgetsBindingObserver {
-  late final MidadStore store = widget.store ?? MidadStore();
+  late final MidadDependencies dependencies =
+      widget.dependencies ?? MidadDependencies.create(store: widget.store);
+  MidadStore get store => dependencies.store;
   bool locked = false;
   DateTime? backgroundedAt;
   bool onboardingDismissed = false;
-  final _privacy = const PrivacyScreenAdapter();
   bool? _lastSecure;
   void _syncSecure() {
     final secure = store.prefs.lockEnabled && store.prefs.pinHash.isNotEmpty;
     if (secure == _lastSecure) return;
     _lastSecure = secure;
-    _privacy.setSecure(secure);
+    dependencies.privacy.setSecure(secure);
   }
 
   @override
@@ -181,7 +183,7 @@ class _MidadAppState extends State<MidadApp> with WidgetsBindingObserver {
                   store: store,
                   onDone: () => setState(() => onboardingDismissed = true),
                 )
-              : AppShell(store: store),
+              : AppShell(store: store, filePicker: dependencies.filePicker),
         );
       },
     );

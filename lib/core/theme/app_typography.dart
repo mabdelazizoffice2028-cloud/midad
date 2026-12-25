@@ -51,6 +51,9 @@ class AppTypography {
     );
   }
 
+  static TextStyle quickAction(AppPalette p) =>
+      TextStyle(fontWeight: FontWeight.bold, color: p.heading);
+
   static TextStyle reading(AppPalette p, double size) => TextStyle(
     fontFamily: fontFamily,
     fontSize: size,

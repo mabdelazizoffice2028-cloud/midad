@@ -10,6 +10,8 @@ library;
 
 import '../file_signature.dart';
 import 'managed_asset.dart';
+import '../../domain/enums/enums.dart';
+export '../../domain/enums/enums.dart' show AssetRejectionCode;
 
 /// A detected, supported file type.
 class AssetTypeInfo {
@@ -21,14 +23,6 @@ class AssetTypeInfo {
   const AssetTypeInfo(this.mimeType, this.kind, this.extension);
 
   bool get isImage => kind == AssetKind.image;
-}
-
-enum AssetRejectionCode {
-  unsupportedExtension,
-  emptyFile,
-  unknownSignature,
-  signatureMismatch,
-  imageRequired,
 }
 
 /// Outcome of validating one candidate file. Presentation maps

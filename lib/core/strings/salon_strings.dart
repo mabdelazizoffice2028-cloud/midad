@@ -1,6 +1,32 @@
-/// salon presentation strings (PRD Phase 1). Exact copy preserved.
+/// salon presentation strings. Exact Arabic copy preserved.
 class AppStringsSalon {
   AppStringsSalon._();
+
+  static const saveDraft = 'حفظ المسودة';
+
+  static const enterTopicTitle = 'اكتب عنوان الموضوع أولًا';
+
+  static const draftCopied = 'نُسخت المسودة';
+
+  // ---- Settings / About ----
+
+  static const salonStatusField = 'الحالة';
+
+  static const salonBookSessions = 'جلسات الكتب';
+
+  static const sessionTypeBook = 'جلسة حول كتاب';
+
+  static const salonExternalBook = 'كتاب غير مسجل (عنوان حر)';
+
+  static const linkBooks = 'ربط كتب';
+
+  static const salonTopicSessions = 'جلسات الموضوعات';
+
+  static const newSessionSalon = 'جلسة جديدة';
+
+  static const sessionTypeTopic = 'جلسة حول موضوع';
+
+  static const sessionTypeReview = 'مراجعة / تأمل';
 
   static const salon = 'صالون الكتاب';
 
@@ -59,9 +85,4 @@ class AppStringsSalon {
   static const salonKeyIdeas = 'الأفكار الأساسية';
 
   static const salonPrivate = 'خاص — لا يُنشر شيء تلقائيًا';
-
-  static const filterSalon = 'صالون';
-
-  static const onboardingSalon =
-      'صالون الكتاب: جلسات حول الكتب والموضوعات ومراجعاتك وتأملاتك، خاصة بك دائمًا.';
 }

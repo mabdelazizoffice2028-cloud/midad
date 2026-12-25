@@ -1,6 +1,28 @@
-/// catalog presentation strings (PRD Phase 1). Exact copy preserved.
+/// catalog presentation strings. Exact Arabic copy preserved.
 class AppStringsCatalog {
   AppStringsCatalog._();
+
+  static const colField = 'الفن';
+
+  static const colLevel = 'المستوى';
+
+  static const colNote = 'نبذة';
+
+  static const colAction = 'إجراء';
+
+  static const filterEra = 'العصر';
+
+  static const filterField = 'الفن';
+
+  static const filterLevel = 'المستوى';
+
+  // ---- Salon extra ----
+
+  static const catalogsTitle = 'فهارس للاكتشاف';
+
+  static const sunnahBooks = 'كتب أهل السنة';
+
+  static const searchSunnahBooks = 'ابحث بعنوان أو مؤلف أو فن…';
 
   static const worldLiterature = 'الأدب العالمي';
 

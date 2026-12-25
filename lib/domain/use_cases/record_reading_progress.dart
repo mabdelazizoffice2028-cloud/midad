@@ -1,4 +1,4 @@
-import '../../data/models/models.dart';
+import '../entities/entities.dart';
 import '../repositories/library_repository.dart';
 
 /// Records independent reading progress through the repository contract;

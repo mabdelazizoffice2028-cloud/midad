@@ -23,7 +23,12 @@ import '../../data/platform/file_picker_adapter.dart';
 /// Exactly six settings groups (BRD §9.1).
 class SettingsScreen extends StatelessWidget {
   final MidadStore store;
-  const SettingsScreen({super.key, required this.store});
+  final FilePickerAdapter filePicker;
+  const SettingsScreen({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -244,35 +249,41 @@ class SettingsScreen extends StatelessWidget {
                   Icons.attach_file_outlined,
                   'كل المرفقات',
                   'معرض موحد للصور والملفات وروابطها',
-                  () => V14(store).openGallery(context),
+                  () => V14(store, filePicker: filePicker).openGallery(context),
                 ),
                 _action(
                   context,
                   Icons.pie_chart_outline,
                   'إدارة التخزين',
                   'تفصيل مساحة مداد والملفات الكبيرة والمكررة',
-                  () => V14(store).openStorage(context),
+                  () => V14(store, filePicker: filePicker).openStorage(context),
                 ),
                 _action(
                   context,
                   Icons.archive_outlined,
                   'نسخة كاملة بالملفات',
                   'حزمة مضغوطة فيها البيانات والمرفقات وبصماتها',
-                  () => V14(store).fullBackup(context),
+                  () => V14(store, filePicker: filePicker).fullBackup(context),
                 ),
                 _action(
                   context,
                   Icons.unarchive_outlined,
                   'استعادة حزمة كاملة',
                   'تحقق واستعادة آمنة مع نسخة أمان',
-                  () => V14(store).restorePackage(context),
+                  () => V14(
+                    store,
+                    filePicker: filePicker,
+                  ).restorePackage(context),
                 ),
                 _action(
                   context,
                   Icons.monitor_heart_outlined,
                   'تشخيص الاسترداد',
                   'سجل تقني محلي بلا نصوص خاصة',
-                  () => V14(store).openDiagnostics(context),
+                  () => V14(
+                    store,
+                    filePicker: filePicker,
+                  ).openDiagnostics(context),
                 ),
                 _action(
                   context,
@@ -870,7 +881,7 @@ class SettingsScreen extends StatelessWidget {
   /// pasted clipboard text). The file is decoded in chunks; validation,
   /// preview, safety backup and rollback are unchanged.
   Future<void> _restore(BuildContext context) async {
-    final picked = await const SystemFilePickerAdapter().pickFiles(
+    final picked = await filePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json', 'txt'],
       withData: false,

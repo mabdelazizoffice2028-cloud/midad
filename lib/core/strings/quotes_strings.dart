@@ -1,4 +1,4 @@
-/// quotes presentation strings (PRD Phase 1). Exact copy preserved.
+/// quotes presentation strings. Exact Arabic copy preserved.
 class AppStringsQuotes {
   AppStringsQuotes._();
 
@@ -59,8 +59,6 @@ class AppStringsQuotes {
   static const savedQuotes = 'الاقتباسات المحفوظة';
 
   static const linkQuotes = 'ربط اقتباسات';
-
-  static const filterQuotes = 'اقتباسات';
 
   static const exportQuotesMd = 'تصدير الاقتباسات Markdown';
 

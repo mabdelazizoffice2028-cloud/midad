@@ -1,6 +1,58 @@
-/// home presentation strings (PRD Phase 1). Exact copy preserved.
+/// home presentation strings. Exact Arabic copy preserved.
 class AppStringsHome {
   AppStringsHome._();
+
+  static const quickAccess = 'وصول سريع';
+
+  static const streakDays = 'أيام متتالية';
+
+  static const thisMonth = 'هذا الشهر';
+
+  static const finishedThisYearLabel = 'أنهيتها هذا العام';
+
+  static const planSaved = 'حُفظت الخطة';
+
+  static const literatureWindow = 'نافذة على الأدب';
+
+  static String estimatedDays(int d) => 'بمعدّلك الحالي: نحو $d يوم للإنهاء';
+
+  static String pagesLeftLabel(int n) => 'تبقّى $n صفحة';
+
+  // ---- Library detail / sorting ----
+
+  static const streakLabel = 'سلسلة القراءة';
+
+  static String streakValue(int d) => '$d يوم متتالٍ';
+
+  static const monthMinutes = 'دقائق هذا الشهر';
+
+  static const discoveryOfDay = 'كاتب يستحق الاكتشاف اليوم';
+
+  static const goodMorning = 'صباح الخير';
+
+  static const goodAfternoon = 'طاب يومك';
+
+  static const goodEvening = 'مساء الخير';
+
+  static const goodNight = 'ليلة هادئة';
+
+  static const literaryLine = 'رحلة جديدة مع الكتب والكلمات';
+
+  static const quickIdea = 'فكرة عابرة';
+
+  static const quickIdeaHint = 'اكتب الفكرة قبل أن تطير…';
+
+  static const ideaSaved = 'حُفظت الفكرة';
+
+  static const addPlan = 'أضف خطة قراءة';
+
+  static const editPlan = 'تعديل الخطة';
+
+  static const planPageTarget = 'هدف الصفحات (اختياري)';
+
+  static const planWhen = 'الموعد (اختياري)';
+
+  static const noPlan = 'لا خطة بعد، ولا ضغط؛ أضف واحدة متى شئت.';
 
   static String greeting(String firstName) => 'أهلًا $firstName 🌿';
 
@@ -37,6 +89,5 @@ class AppStringsHome {
 
   static const journeyNote = 'أرقام من سجلاتك الفعلية، دون نقاط أو منافسة.';
 
-  static const onboardingDesk =
-      'على طاولتي: كتابك الحالي واقتباس اليوم وأحدث كتاباتك في مكان واحد هادئ.';
+  static const planBook = 'الكتاب';
 }

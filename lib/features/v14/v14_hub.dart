@@ -20,9 +20,14 @@ import '../../data/platform/file_picker_adapter.dart';
 
 /// Integration layer for BRD v1.4. Existing identity/navigation untouched.
 class V14 {
-  V14(this.store);
+  V14(
+    this.store, {
+    this.filePicker = const SystemFilePickerAdapter(),
+    AssetService? assetService,
+  }) : service = assetService ?? AssetService(filePicker: filePicker);
   final MidadStore store;
-  final AssetService service = AssetService();
+  final FilePickerAdapter filePicker;
+  final AssetService service;
 
   // V14 is recreated by several screens. Cache the managed root once so
   // synchronous thumbnail resolvers can return real files after the first
@@ -179,7 +184,7 @@ class V14 {
         'تم استيراد ${result.imported.length + result.reused.length}، '
         'تخطي ${result.skippedDuplicates.length}، '
         'فشل ${result.failures.length}'
-        '${result.failures.isEmpty ? '' : ': ${result.failures.map((f) => '${f.filename} (${assetFailureMessage(f)})').join('؛ ')}'}',
+        '${result.failures.isEmpty ? '' : ': ${result.failures.map((f) => '${f.filename} (${assetFailureMessage(f.code, actualBytes: f.actualBytes, maxBytes: f.maxBytes, validationCode: f.validation?.rejection, validationExtension: f.validation?.extension)})').join('؛ ')}'}',
       );
     }
     return result;
@@ -834,7 +839,7 @@ class V14 {
   Future<void> restorePackage(BuildContext context) async {
     // Item 3-9: pick by path and stream the package from disk; the
     // whole ZIP is never loaded into memory.
-    final picked = await const SystemFilePickerAdapter().pickFiles(
+    final picked = await filePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
       withData: false,

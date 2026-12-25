@@ -22,6 +22,8 @@ import 'asset_validation.dart';
 import 'managed_asset.dart';
 import '../archive/streaming_zip_writer.dart';
 import '../platform/file_picker_adapter.dart';
+import '../../domain/enums/enums.dart';
+export '../../domain/enums/enums.dart' show AssetFailureCode;
 export '../archive/streaming_zip_writer.dart'
     show AssetExportCancelled, ExportCancellation;
 
@@ -53,18 +55,6 @@ typedef ExportProgress = void Function(
   int copiedBytes,
   int totalBytes,
 );
-
-/// A single-attachment export could not be completed honestly (the
-/// managed copy is missing or fails its recorded checksum).
-enum AssetFailureCode {
-  fileTooLarge,
-  fileTooLargeUnknownSize,
-  unreadable,
-  validation,
-  missingManagedFile,
-  checksumMismatch,
-  metadataSaveFailed,
-}
 
 class AssetExportFailure implements Exception {
   final String filename;
@@ -146,6 +136,7 @@ class AssetService {
   static const defaultMaxFileBytes = 50 * 1024 * 1024; // 50 MB
 
   final int maxFileBytes;
+  final FilePickerAdapter filePicker;
   final Directory? _rootOverride;
   final Future<Directory> Function()? _rootProvider;
   Directory? _root;
@@ -156,6 +147,7 @@ class AssetService {
   /// directory via path_provider.
   AssetService({
     this.maxFileBytes = defaultMaxFileBytes,
+    this.filePicker = const SystemFilePickerAdapter(),
     this._rootOverride,
     this._rootProvider,
   });
@@ -210,7 +202,7 @@ class AssetService {
     DuplicateResolver? onDuplicate,
     ImportProgress? onProgress,
   }) async {
-    final picked = await const SystemFilePickerAdapter().pickFiles(
+    final picked = await filePicker.pickFiles(
       // Images go through the system photo picker; documents through the
       // Storage Access Framework with an extension filter (§3.8). The
       // signature validation still rejects any unsupported image type.
@@ -909,6 +901,3 @@ class _CollectSink implements Sink<List<int>> {
   @override
   void close() {}
 }
-
-/// Destination write failure, distinguished from a source read failure
-/// so the exporter can roll back a vanished source but abort on a

@@ -17,12 +17,6 @@ void main() {
     for (final f in Directory('lib/core').listSync(recursive: true)) {
       if (f is File && f.path.endsWith('.dart')) {
         final s = read(f.path);
-        // model_labels/asset_failure_strings are presentation mappers and
-        // may reference data types; all other core files must not.
-        if (f.path.contains('model_labels') ||
-            f.path.contains('asset_failure_strings')) {
-          continue;
-        }
         expect(s.contains("data/"), isFalse, reason: f.path);
         expect(s.contains("features/"), isFalse, reason: f.path);
       }
@@ -32,13 +26,49 @@ void main() {
         final s = read(f.path);
         expect(s.contains('package:flutter'), isFalse, reason: f.path);
         expect(s.contains('features/'), isFalse, reason: f.path);
-        expect(s.contains('core/strings'), isFalse, reason: f.path);
+        expect(s.contains('data/'), isFalse, reason: f.path);
+        expect(s.contains('core/'), isFalse, reason: f.path);
       }
     }
     expect(read('lib/app.dart').contains('MethodChannel'), isFalse);
     expect(
-      read('lib/data/models/models.dart').contains('app_strings'),
+      read('lib/domain/entities/entities.dart').contains('data/models'),
       isFalse,
+    );
+    // Regression: picker flags must reach the plugin, DI must be wired,
+    // and strings must stay in their real feature files.
+    final picker = read('lib/data/platform/file_picker_adapter.dart');
+    expect(picker, contains('withReadStream: withReadStream'));
+    expect(picker, contains('withData: withData'));
+    expect(read('lib/main.dart'), contains('MidadDependencies.create()'));
+    expect(read('lib/app.dart'), contains('dependencies.privacy'));
+    expect(
+      read('lib/data/assets/asset_service.dart'),
+      contains('this.filePicker = const SystemFilePickerAdapter()'),
+    );
+    expect(
+      read('lib/data/assets/asset_service.dart'),
+      isNot(contains('const SystemFilePickerAdapter().pickFiles')),
+    );
+    expect(
+      read('lib/core/strings/writing_strings.dart'),
+      contains('pinnedLabel'),
+    );
+    expect(
+      read('lib/core/strings/settings_strings.dart'),
+      isNot(contains('pinnedLabel')),
+    );
+    expect(
+      read('lib/core/strings/salon_strings.dart'),
+      contains('salonTopicSessions'),
+    );
+    expect(
+      read('lib/core/strings/common_strings.dart'),
+      isNot(contains('editorSaving')),
+    );
+    expect(
+      read('lib/core/widgets/cards/cards.dart'),
+      isNot(contains('class BookCard')),
     );
   });
 
@@ -96,15 +126,11 @@ void main() {
 
   test('typed asset failures map to exact Arabic copy', () {
     expect(
-      assetFailureMessage(
-        const AssetImportFailure('a.bin', AssetFailureCode.unreadable),
-      ),
+      assetFailureMessage(AssetFailureCode.unreadable),
       contains('تعذّرت قراءة الملف'),
     );
     expect(
-      assetRejectionMessage(
-        const AssetValidation.rejected(AssetRejectionCode.emptyFile),
-      ),
+      assetRejectionMessage(AssetRejectionCode.emptyFile),
       'الملف فارغ ولا يمكن إرفاقه.',
     );
   });

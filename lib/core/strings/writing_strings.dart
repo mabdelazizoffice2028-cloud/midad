@@ -1,6 +1,68 @@
-/// writing presentation strings (PRD Phase 1). Exact copy preserved.
+/// writing presentation strings. Exact Arabic copy preserved.
 class AppStringsWriting {
   AppStringsWriting._();
+
+  static const newEntry = 'نص جديد';
+
+  static const editEntry = 'تعديل نص';
+
+  static const entryTitleField = 'عنوان النص';
+
+  static const entryBodyField = 'النص *';
+
+  static const untitledEntry = 'نص بلا عنوان';
+
+  static const writeSomethingFirst = 'اكتب شيئًا أولًا ولو سطرًا';
+
+  static const kindEntry = 'نص';
+
+  static const convertToEntry = 'حوّلها إلى نص';
+
+  static const convertedToEntry = 'أصبحت نصًا في دفتر الكتابة';
+
+  static String wordCountLabel(int n) => '$n كلمة';
+
+  static const autosaved = 'يُحفظ تلقائيًا أثناء الكتابة';
+
+  // ---- World / sunnah filters ----
+
+  static const quickIdeas = 'أفكار عابرة';
+
+  static const editorSaving = 'جارٍ الحفظ…';
+
+  static const editorSaved = 'تم الحفظ';
+
+  static const editorSaveFailed = 'فشل الحفظ — نصك ما زال هنا، حاول مجددًا';
+
+  static const retrySave = 'إعادة الحفظ';
+
+  static const preview = 'معاينة';
+
+  static const editMode = 'تحرير';
+
+  static const fmtHeading = 'عنوان';
+
+  static const fmtBold = 'عريض';
+
+  static const fmtItalic = 'مائل';
+
+  static const fmtBullets = 'قائمة نقطية';
+
+  static const fmtNumbered = 'قائمة مرقمة';
+
+  static const convertIdea = 'حوّلها إلى كتابة';
+
+  static const linkIdea = 'اربطها بكتابة موجودة';
+
+  static const ideaKept = 'بقيت الفكرة الأصلية محفوظة كما هي.';
+
+  static const sortModified = 'آخر تعديل';
+
+  static const sortCreated = 'تاريخ الإنشاء';
+
+  static const statusDraft = 'مسودة';
+
+  static const statusComplete = 'مكتمل';
 
   static const writingNotebook = 'دفتر الكتابة';
 
@@ -75,12 +137,6 @@ class AppStringsWriting {
 
   static const linkWritings = 'ربط كتابات';
 
-  static const filterWriting = 'كتابة';
-
-  static const settingsReadingWriting = 'تفضيلات القراءة والكتابة';
-
-  static const writingTextSize = 'حجم خط الكتابة';
-
   static const exportWritingMd = 'تصدير الكتابات Markdown';
 
   static const exportWritingTxt = 'تصدير الكتابات TXT';
@@ -89,6 +145,9 @@ class AppStringsWriting {
 
   static const notifWritingBody = 'دفترك بانتظارك متى شئت.';
 
-  static const onboardingWriting =
-      'دفتر الكتابة: مساحة خاصة لكتابتك الطويلة وأفكارك العابرة، تُحفظ تلقائيًا.';
+  static const pinnedLabel = 'مثبّت في الأعلى';
+
+  static const pinAction = 'تثبيت في الأعلى';
+
+  static const unpinAction = 'إلغاء التثبيت';
 }

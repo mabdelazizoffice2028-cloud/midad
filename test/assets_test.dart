@@ -227,7 +227,7 @@ void main() {
       );
       expect(result.imported, isEmpty);
       expect(
-        assetFailureMessage(result.failures.single),
+        assetFailureMessage(result.failures.single.code, actualBytes: result.failures.single.actualBytes, maxBytes: result.failures.single.maxBytes, validationCode: result.failures.single.validation?.rejection, validationExtension: result.failures.single.validation?.extension),
         contains('الحد الأقصى'),
       );
     });

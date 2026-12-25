@@ -1,4 +1,4 @@
-import '../../data/models/models.dart';
+import '../entities/entities.dart';
 
 /// Repository contract independent of SharedPreferences/JSON layout.
 abstract interface class LibraryRepository {

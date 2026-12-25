@@ -25,5 +25,7 @@ class SystemFilePickerAdapter implements FilePickerAdapter {
     type: type,
     allowedExtensions: allowedExtensions,
     allowMultiple: allowMultiple,
+    withReadStream: withReadStream,
+    withData: withData,
   );
 }

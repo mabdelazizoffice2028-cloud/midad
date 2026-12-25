@@ -1,6 +1,27 @@
-/// reading presentation strings (PRD Phase 1). Exact copy preserved.
+/// reading presentation strings. Exact Arabic copy preserved.
 class AppStringsReading {
   AppStringsReading._();
+
+  static const last7Days = 'آخر ٧ أيام';
+
+  static const pagesReadLabel = 'صفحات مقروءة';
+
+  static const readTitleField = 'عنوان ما قرأته *';
+
+  static const minutesField = 'الدقائق';
+
+  static const pagesReadField = 'الصفحات';
+
+  static const noteField = 'ملاحظة';
+
+  static String minutesCount(int n) => '$n دقيقة';
+
+  static String pagesCount(int n) => '$n صفحة';
+
+  static String dateLabel(String date) => 'التاريخ: $date';
+
+  static String minutesShort(int m) =>
+      m < 60 ? '$m دقيقة' : '${m ~/ 60} ساعة و${m % 60} دقيقة';
 
   static const readingLog = 'سجل القراءة';
 
@@ -69,16 +90,6 @@ class AppStringsReading {
   static const sessionRunning = 'الجلسة جارية';
 
   static const sessionPaused = 'الجلسة متوقفة مؤقتًا';
-
-  static const salonTopicSessions = 'جلسات الموضوعات';
-
-  static const newSessionSalon = 'جلسة جديدة';
-
-  static const sessionTypeTopic = 'جلسة حول موضوع';
-
-  static const sessionTypeReview = 'مراجعة / تأمل';
-
-  static const readingTextSize = 'حجم خط القراءة';
 
   static const notifReading = 'تذكير القراءة';
 

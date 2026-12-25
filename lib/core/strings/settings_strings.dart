@@ -1,16 +1,140 @@
-/// settings presentation strings (PRD Phase 1). Exact copy preserved.
+/// settings presentation strings. Exact Arabic copy preserved.
 class AppStringsSettings {
   AppStringsSettings._();
+
+  static const versionLabel = 'الإصدار';
+
+  static const privacyLabel = 'الخصوصية';
+
+  static const privacyBody =
+      'كل بياناتك على هذا الجهاز فقط. لا إنترنت، لا حسابات، لا تتبّع، '
+      'والنسخ الاحتياطي التلقائي لأندرويد مغلق؛ لا تخرج نسخة من الجهاز '
+      'إلا في ملف تختار مكانه بنفسك.';
+
+  static const restoreAction = 'استعد';
+
+  static const restoreDone = 'استُعيدت النسخة الاحتياطية';
+
+  static const restoreInvalid = 'الملف المختار ليس نسخة مداد صالحة';
+
+  static const restoreFileUnreadable = 'تعذّرت قراءة ملف النسخة المختار';
+
+  static const dangerZone = 'منطقة الحذر';
+
+  static const wipeAll = 'مسح كل البيانات';
+
+  static const wipeAllHint = 'يعود التطبيق كما كان أول مرة';
+
+  static const wipeAllQuestion = 'مسح كل البيانات؟';
+
+  static const wipeAllBody =
+      'ستُحذف الكتب والجلسات والاقتباسات والنصوص كلها. '
+      'خذ نسخة احتياطية أولًا إن أردت الاحتفاظ بها.';
+
+  static const wipeAllConfirm = 'امسح الكل';
+
+  static const wipeDone = 'مُسحت البيانات';
+
+  // ---- Journey / goals / desk (added) ----
+
+  static const loadWarning =
+      'البيانات المحفوظة تالفة أو لا تطابق بصمة التحقق. حُفظت نسخة منها '
+      'جانبًا ولم تُكتب فوقها بيانات جديدة. صدّر النسخة التالفة من '
+      'الإعدادات، ثم استعد نسخة صالحة أو اختر البدء من جديد صراحة؛ '
+      'لن تُحفظ تعديلات جديدة قبل ذلك.';
+
+  static const loadFailedTitle = 'تعذّرت قراءة بيانات مداد';
+
+  static const loadFailedBody =
+      'حدث خطأ أثناء قراءة البيانات المحفوظة، لذلك لم يبدأ مداد من '
+      'جديد ولم يكتب فوق بياناتك. أعد المحاولة؛ وإن تكرر الخطأ أعد '
+      'تشغيل الجهاز ثم حاول مرة أخرى.';
+
+  static const retryLoad = 'إعادة المحاولة';
+
+  static const corruptExported = 'حُفظت النسخة التالفة في ملف';
+
+  static const corruptExportFailed = 'تعذّر تصدير النسخة التالفة';
+
+  static const startFreshAfterCorrupt = 'البدء من جديد بعد حفظ النسخة التالفة';
+
+  static const startFreshAfterCorruptBody =
+      'سيبدأ مداد ببيانات جديدة ويكتب فوق موضع البيانات التالفة الحالي، '
+      'لكن النسخ التالفة المحفوظة جانبًا ستبقى قابلة للتصدير. '
+      'الأفضل تصديرها أولًا.';
+
+  static const startFreshDone =
+      'بدأ مداد من جديد، وبقيت النسخة التالفة محفوظة جانبًا';
+
+  static const saveFailedWarning =
+      'تنبيه: تعذّر الحفظ على الجهاز. خذ نسخة احتياطية من الإعدادات.';
+
+  static const appearance = 'المظهر';
+
+  static const fontSizeLabel = 'حجم الخط';
+
+  static const exportSection = 'تصدير للقراءة والمشاركة';
+
+  static const exportCsv = 'نسخ قائمة الكتب (CSV)';
+
+  static const exportMarkdown = 'نسخ الاقتباسات والكتابات (Markdown)';
+
+  static const exportCopied = 'نُسخ التصدير';
+
+  static String restorePreview(
+    int books,
+    int sessions,
+    int quotes,
+    int writings,
+  ) =>
+      'هذه النسخة فيها: $books كتاب، $sessions جلسة، $quotes اقتباس، $writings نص. ستستبدل البيانات الحالية.';
+
+  // ---- BRD additions ----
+
+  static const exportSelected = 'تصدير المحدد';
+
+  static const selectForExport = 'تحديد للتصدير';
+
+  static const generalTextSize = 'حجم خط الواجهة';
+
+  static const soundsLabel = 'أصوات الواجهة الخفيفة';
+
+  static const soundsHint =
+      'نقرات هادئة عند التنقل والأزرار فقط، أبدًا أثناء القراءة أو الكتابة.';
+
+  static const hapticsLabel = 'الاهتزاز الخفيف';
+
+  static const reducedMotionLabel = 'تقليل الحركة';
+
+  static const cardPresentation = 'عرض الكتب الافتراضي';
+
+  static const autosaveIndicator = 'إظهار حالة الحفظ التلقائي';
+
+  static const restoreEncrypted = 'استعادة نسخة مشفرة';
+
+  static const wrongPassword = 'كلمة المرور غير صحيحة أو النسخة تالفة.';
+
+  static const initialPrefs = 'تفضيلات أولية (يمكن تغييرها لاحقًا)';
+
+  static const aboutCredits =
+      'الخط: أميري (Amiri) برخصة SIL Open Font License 1.1';
+
+  static const aboutPrivacy =
+      'كل بياناتك على هذا الجهاز فقط. لا إنترنت، لا حسابات، لا تتبع، ولا نشر تلقائي أبدًا.';
+
+  static const componentShowcase = 'معرض المكونات (للمطور)';
+
+  static const libraryOwner = 'صاحب المكتبة';
+
+  static const readingTextSize = 'حجم خط القراءة';
+
+  static const settingsReadingWriting = 'تفضيلات القراءة والكتابة';
+
+  static const writingTextSize = 'حجم خط الكتابة';
 
   static const settings = 'الإعدادات';
 
   // ---- Common actions ----
-
-  static const pinnedLabel = 'مثبّت في الأعلى';
-
-  static const pinAction = 'تثبيت في الأعلى';
-
-  static const unpinAction = 'إلغاء التثبيت';
 
   static const backupSection = 'النسخة الاحتياطية';
 

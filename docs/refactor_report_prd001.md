@@ -71,3 +71,42 @@
    test using the real current date for last activity while the clock
    was fixed at 2026-12-24; fixed by pinning test data dates, golden
    image unchanged, test now passes.
+
+## Correction round after external review (2026-12-25)
+Verified against actual code: the review's bug and boundary claims were
+correct. Fixed and completed:
+1. `SystemFilePickerAdapter` now forwards `withReadStream` and `withData`
+   to the plugin (previously dropped, breaking streaming import).
+2. `AssetService` receives `FilePickerAdapter` by constructor injection;
+   no direct `SystemFilePickerAdapter().pickFiles` remains in lib/.
+3. `MidadDependencies` is wired in `main.dart` and `MidadApp`
+   (store/privacy/filePicker/assetService), threaded through
+   AppShell -> SettingsScreen -> V14; no longer dead code.
+4. Truncated trailing comment in `asset_service.dart` removed.
+5. Strings manually re-sorted by real feature (496 members, exact copy):
+   pin* writing labels to writing, salon session labels to salon,
+   sunnah/search labels to catalog, editor labels to writing, search /
+   onboarding / trash given their own files; `common` now holds only
+   19 truly shared strings.
+6. Enums (Ownership/Reading/Writing/AssetFailure/AssetRejection) moved
+   to `domain/enums/`; `core/` and `domain/` contain zero `data/`
+   imports; architecture test has no exceptions and also forbids
+   domain -> core/data/features/flutter, plus regression assertions for
+   the picker flags, DI wiring, string placement, and card split.
+7. `models.dart` split into real entity files under
+   `domain/entities/` (book, reading_session, quote, book_note,
+   writing_entry, quick_idea, salon_session, deleted_item,
+   midad_preferences, world_author, sunnah_book) as parts of one
+   library sharing the exact schema-4 helpers; `data/models/models.dart`
+   is only a compatibility re-export. ID generator moved to domain.
+8. Cards split into per-card files; spacing/icon values replaced with
+   exact-value AppSpacing tokens; QuickActionCard style moved to
+   AppTypography.quickAction with identical TextStyle values.
+9. Verification: `flutter analyze` no issues; `flutter test` 174/174
+   passed (concurrency=1, TMPDIR on workspace disk after /tmp tmpfs
+   filled during parallel large-file tests; streaming suite passes).
+   pubspec dependencies and version 1.3.0+5 unchanged; schema 4, backup
+   format, SHA-256/FNV-1a untouched.
+Still deferred (unchanged reasons): EPUB Arabic detail codes,
+MidadStore/V14 internal split, writing/reading/settings controllers,
+reminder service snapshot contract.

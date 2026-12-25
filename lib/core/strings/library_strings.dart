@@ -1,14 +1,125 @@
-/// library presentation strings (PRD Phase 1). Exact copy preserved.
+/// library presentation strings. Exact Arabic copy preserved.
 class AppStringsLibrary {
   AppStringsLibrary._();
+
+  static const pagesField = 'عدد الصفحات';
+
+  static const currentPageField = 'وصلت لصفحة';
+
+  static const notesField = 'ملاحظات';
+
+  static const notesHint = 'أين اشتريته؟ لمن أعرته؟…';
+
+  static const pageLess = 'صفحة أقل';
+
+  static const pageMore = 'صفحة أكثر';
+
+  static const addToWishlist = 'أضف لقائمة أمنياتي';
+
+  static String famousWork(String work) => 'أشهر أعماله: «$work»';
+
+  static String addedToWishlist(String work) => 'أُضيف «$work» إلى أمنياتك';
+
+  // ---- Ahl al-Sunnah books ----
+
+  static const sortRecent = 'الأحدث';
+
+  static const sortTitle = 'العنوان';
+
+  static const sortProgress = 'التقدّم';
+
+  static const sortRating = 'التقييم';
+
+  static const favoritesOnly = 'المفضلة';
+
+  static const gridView = 'عرض شبكي';
+
+  static const listView = 'عرض قائمة';
+
+  static const categoryField = 'التصنيف';
+
+  static const categoryHint = 'رواية، فقه، تاريخ…';
+
+  static const formatField = 'الصيغة';
+
+  static const formatPaper = 'ورقي';
+
+  static const formatDigital = 'رقمي';
+
+  static const ratingField = 'تقييمي';
+
+  static const isbnField = 'ISBN';
+
+  static const publisherField = 'الناشر';
+
+  static const yearField = 'سنة النشر';
+
+  static const favoriteAction = 'إضافة للمفضلة';
+
+  static const unfavoriteAction = 'إزالة من المفضلة';
+
+  // ---- Reading timer / stats ----
+
+  static const viewAll = 'الكل';
+
+  static const viewFinished = 'مكتملة';
+
+  static const viewNotStarted = 'لم أبدأ';
+
+  static const viewWishlist = 'قائمة الأمنيات';
+
+  static const sortDateAdded = 'تاريخ الإضافة';
+
+  static const sortLastActivity = 'آخر نشاط';
+
+  static const filterCategory = 'التصنيف';
+
+  static const filterTag = 'الوسم';
+
+  static const clearFilters = 'مسح المرشحات';
+
+  static const tagsField = 'الوسوم (افصل بفاصلة)';
+
+  static const acquisitionDate = 'تاريخ الاقتناء';
+
+  static const coverField = 'لون الغلاف';
+
+  static const formatOther = 'أخرى';
+
+  static const duplicateWarning =
+      'يوجد كتاب بنفس العنوان والمؤلف؛ يمكنك الحفظ إن كانت طبعة أو نسخة مختلفة.';
+
+  static const saveAnyway = 'احفظ على أي حال';
+
+  static const currentPageExceeds = 'الصفحة الحالية أكبر من عدد الصفحات.';
+
+  static const personalNotes = 'ملاحظاتي الشخصية';
+
+  static const addNote = 'ملاحظة جديدة';
+
+  static const editNote = 'تعديل الملاحظة';
+
+  static const noteTextField = 'نص الملاحظة *';
+
+  static const noNotesYet = 'لا ملاحظات شخصية على هذا الكتاب بعد.';
+
+  static const finalImpression = 'انطباعي الأخير';
+
+  static const moreInfo = 'معلومات إضافية';
+
+  static const updateProgress = 'تحديث التقدّم';
+
+  static const favorite = 'المفضلة';
+
+  static const unfavorite = 'إزالة من المفضلة';
+
+  static const openOriginal = 'فتح الأصل';
 
   static String libraryOf(String owner) => 'مكتبة $owner';
 
   // ---- Sections / navigation ----
 
   static const library = 'مكتبتي';
-
-  static const sunnahBooks = 'كتب أهل السنة';
 
   static const statusOwned = 'عندي';
 
@@ -61,11 +172,7 @@ class AppStringsLibrary {
 
   static const inYourLibrary = 'في مكتبتك';
 
-  static const searchSunnahBooks = 'ابحث بعنوان أو مؤلف أو فن…';
-
   static const colBook = 'الكتاب';
-
-  static const libraryOwner = 'صاحب المكتبة';
 
   static const libraryInNumbers = 'مكتبتي بالأرقام';
 
@@ -77,14 +184,6 @@ class AppStringsLibrary {
 
   static const addSessionForBook = 'جلسة قراءة';
 
-  static const statusDraft = 'مسودة';
-
-  static const statusComplete = 'مكتمل';
-
-  static const salonStatusField = 'الحالة';
-
-  static const planBook = 'الكتاب';
-
   static const deleteBookTitle = 'حذف الكتاب؟';
 
   static String deleteBookSummary(int q, int n, int s) =>
@@ -93,19 +192,6 @@ class AppStringsLibrary {
   static const deleteBookOnly = 'احذف الكتاب فقط واحتفظ بالمرتبط';
 
   static const deleteBookAndRelated = 'احذف الكتاب والمرتبط (للمحذوفات مؤقتًا)';
-
-  static const salonBookSessions = 'جلسات الكتب';
-
-  static const sessionTypeBook = 'جلسة حول كتاب';
-
-  static const salonExternalBook = 'كتاب غير مسجل (عنوان حر)';
-
-  static const linkBooks = 'ربط كتب';
-
-  static const filterBooks = 'كتب';
-
-  static const onboardingLibrary =
-      'مكتبتي: كتبك التي عندك والتي تتمناها، وتقدّم قراءتك وجلساتها واقتباساتها وملاحظاتك.';
 
   static const addBook = 'إضافة كتاب';
 }

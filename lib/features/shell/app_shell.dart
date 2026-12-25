@@ -4,6 +4,7 @@ import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/widgets/common.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../home/home_screen.dart';
 import '../library/library_screen.dart';
@@ -17,10 +18,16 @@ import '../writing/writing_screen.dart';
 /// reselecting the active destination does not reset it.
 class AppShell extends StatefulWidget {
   final MidadStore store;
+  final FilePickerAdapter filePicker;
 
   /// Injectable for deterministic golden tests; defaults to now.
   final DateTime Function()? clock;
-  const AppShell({super.key, required this.store, this.clock});
+  const AppShell({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+    this.clock,
+  });
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -64,7 +71,12 @@ class _AppShellState extends State<AppShell> {
               label: AppStrings.settingsAction,
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => SettingsScreen(store: store)),
+                MaterialPageRoute(
+                  builder: (_) => SettingsScreen(
+                    store: store,
+                    filePicker: widget.filePicker,
+                  ),
+                ),
               ),
             ),
           ],
@@ -81,7 +93,10 @@ class _AppShellState extends State<AppShell> {
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => SettingsScreen(store: store),
+                              builder: (_) => SettingsScreen(
+                                store: store,
+                                filePicker: widget.filePicker,
+                              ),
                             ),
                           ),
                           child: Text(AppStrings.settings),
@@ -96,7 +111,10 @@ class _AppShellState extends State<AppShell> {
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => SettingsScreen(store: store),
+                              builder: (_) => SettingsScreen(
+                                store: store,
+                                filePicker: widget.filePicker,
+                              ),
                             ),
                           ),
                           child: Text(AppStrings.backupSection),
