@@ -26,4 +26,5 @@ class AppStringsOnboarding {
 
   static const onboardingSalon =
       'صالون الكتاب: جلسات حول الكتب والموضوعات ومراجعاتك وتأملاتك، خاصة بك دائمًا.';
+  static const initialPrefs = 'تفضيلات أولية (يمكن تغييرها لاحقًا)';
 }

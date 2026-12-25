@@ -85,4 +85,7 @@ class AppStringsSalon {
   static const salonKeyIdeas = 'الأفكار الأساسية';
 
   static const salonPrivate = 'خاص — لا يُنشر شيء تلقائيًا';
+  static const linkedItems = 'المرتبط بهذه الجلسة';
+  static const linkQuotes = 'ربط اقتباسات';
+  static const linkWritings = 'ربط كتابات';
 }

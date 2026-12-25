@@ -16,8 +16,6 @@ class AppStringsLibrary {
 
   static const addToWishlist = 'أضف لقائمة أمنياتي';
 
-  static String famousWork(String work) => 'أشهر أعماله: «$work»';
-
   static String addedToWishlist(String work) => 'أُضيف «$work» إلى أمنياتك';
 
   // ---- Ahl al-Sunnah books ----
@@ -171,8 +169,6 @@ class AppStringsLibrary {
   static const chooseOrTypeBook = 'اختر كتابًا أو اكتب عنوانه';
 
   static const inYourLibrary = 'في مكتبتك';
-
-  static const colBook = 'الكتاب';
 
   static const libraryInNumbers = 'مكتبتي بالأرقام';
 

@@ -135,8 +135,6 @@ class AppStringsWriting {
 
   static const newWriting = 'كتابة جديدة';
 
-  static const linkWritings = 'ربط كتابات';
-
   static const exportWritingMd = 'تصدير الكتابات Markdown';
 
   static const exportWritingTxt = 'تصدير الكتابات TXT';
@@ -150,4 +148,6 @@ class AppStringsWriting {
   static const pinAction = 'تثبيت في الأعلى';
 
   static const unpinAction = 'إلغاء التثبيت';
+  static const exportSelected = 'تصدير المحدد';
+  static const selectForExport = 'تحديد للتصدير';
 }

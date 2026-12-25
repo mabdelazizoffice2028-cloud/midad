@@ -9,6 +9,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../quotes/quotes_screen.dart';
@@ -19,6 +20,7 @@ import '../writing/writing_screen.dart';
 class HomeScreen extends StatefulWidget {
   final MidadStore store;
   final void Function(int) goTo;
+  final FilePickerAdapter filePicker;
 
   /// Injectable for deterministic golden tests; defaults to now.
   final DateTime Function()? clock;
@@ -26,6 +28,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.store,
     required this.goTo,
+    this.filePicker = const SystemFilePickerAdapter(),
     this.clock,
   });
   @override
@@ -188,10 +191,18 @@ class _HomeState extends State<HomeScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: BaseCard(
-                      onTap: () => openBook(context, store, book),
+                      onTap: () => openBook(
+                        context,
+                        store,
+                        book,
+                        filePicker: widget.filePicker,
+                      ),
                       child: Row(
                         children: [
-                          V14(store).coverWidget(book, width: 72),
+                          V14(
+                            store,
+                            filePicker: widget.filePicker,
+                          ).coverWidget(book, width: 72),
                           const SizedBox(width: AppSpacing.lg),
                           Expanded(
                             child: Column(
@@ -229,8 +240,12 @@ class _HomeState extends State<HomeScreen> {
                                 MidadPrimaryButton(
                                   label: AppStrings.continueReading,
                                   height: 40,
-                                  onPressed: () =>
-                                      openBook(context, store, book),
+                                  onPressed: () => openBook(
+                                    context,
+                                    store,
+                                    book,
+                                    filePicker: widget.filePicker,
+                                  ),
                                 ),
                               ],
                             ),
@@ -412,13 +427,23 @@ class _HomeState extends State<HomeScreen> {
                 category: recent.category,
                 dateLabel: fmtDate(recent.updatedAt),
                 draft: recent.status != 'complete',
-                onTap: () => openEditor(context, store, entry: recent),
+                onTap: () => openEditor(
+                  context,
+                  store,
+                  entry: recent,
+                  filePicker: widget.filePicker,
+                ),
               ),
             if (recent != null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
-                  onPressed: () => openEditor(context, store, entry: recent),
+                  onPressed: () => openEditor(
+                    context,
+                    store,
+                    entry: recent,
+                    filePicker: widget.filePicker,
+                  ),
                   child: Text(AppStrings.continueWriting),
                 ),
               ),

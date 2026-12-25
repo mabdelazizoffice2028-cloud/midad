@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../quotes/quotes_screen.dart';
 import '../reading/reading_screen.dart';
@@ -17,7 +18,12 @@ import '../world/world_screen.dart';
 
 class LibraryScreen extends StatefulWidget {
   final MidadStore store;
-  const LibraryScreen({super.key, required this.store});
+  final FilePickerAdapter filePicker;
+  const LibraryScreen({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
   @override
   State<LibraryScreen> createState() => _LibraryState();
 }
@@ -140,8 +146,10 @@ class _LibraryState extends State<LibraryScreen> {
                         child: MidadSecondaryButton(
                           label: 'استيراد كتاب رقمي',
                           icon: Icons.upload_file_outlined,
-                          onPressed: () =>
-                              V14(store).importDigitalBooks(context),
+                          onPressed: () => V14(
+                            store,
+                            filePicker: widget.filePicker,
+                          ).importDigitalBooks(context),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -149,7 +157,10 @@ class _LibraryState extends State<LibraryScreen> {
                         child: MidadSecondaryButton(
                           label: 'كل المرفقات',
                           icon: Icons.attach_file_outlined,
-                          onPressed: () => V14(store).openGallery(context),
+                          onPressed: () => V14(
+                            store,
+                            filePicker: widget.filePicker,
+                          ).openGallery(context),
                         ),
                       ),
                     ],
@@ -322,8 +333,16 @@ class _LibraryState extends State<LibraryScreen> {
                     progress: books[i].progress,
                     coverColor: books[i].coverColor,
                     favorite: books[i].favorite,
-                    cover: V14(store).coverWidget(books[i], width: 84),
-                    onTap: () => openBook(context, store, books[i]),
+                    cover: V14(
+                      store,
+                      filePicker: widget.filePicker,
+                    ).coverWidget(books[i], width: 84),
+                    onTap: () => openBook(
+                      context,
+                      store,
+                      books[i],
+                      filePicker: widget.filePicker,
+                    ),
                   ),
                 ),
               )
@@ -335,10 +354,18 @@ class _LibraryState extends State<LibraryScreen> {
                   itemBuilder: (_, i) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: BaseCard(
-                      onTap: () => openBook(context, store, books[i]),
+                      onTap: () => openBook(
+                        context,
+                        store,
+                        books[i],
+                        filePicker: widget.filePicker,
+                      ),
                       child: Row(
                         children: [
-                          V14(store).coverWidget(books[i], width: 56),
+                          V14(
+                            store,
+                            filePicker: widget.filePicker,
+                          ).coverWidget(books[i], width: 56),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -531,12 +558,18 @@ class _LibraryState extends State<LibraryScreen> {
   }
 }
 
-void openBook(BuildContext context, MidadStore store, Book book) {
+void openBook(
+  BuildContext context,
+  MidadStore store,
+  Book book, {
+  FilePickerAdapter filePicker = const SystemFilePickerAdapter(),
+}) {
   book.lastOpenedAt = DateTime.now();
   Navigator.push(
     context,
     MaterialPageRoute(
-      builder: (_) => BookDetailPage(store: store, bookId: book.id),
+      builder: (_) =>
+          BookDetailPage(store: store, bookId: book.id, filePicker: filePicker),
     ),
   );
 }
@@ -837,10 +870,7 @@ class _BookFormState extends State<BookFormPage> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color:
-                            BookCover(title: '', colorIndex: i).colorIndex == i
-                            ? context.palette.softSurface
-                            : null,
+                        color: context.palette.softSurface,
                         border: Border.all(
                           color: coverColor == i
                               ? context.palette.primary
@@ -889,7 +919,13 @@ class _BookFormState extends State<BookFormPage> {
 class BookDetailPage extends StatelessWidget {
   final MidadStore store;
   final String bookId;
-  const BookDetailPage({super.key, required this.store, required this.bookId});
+  final FilePickerAdapter filePicker;
+  const BookDetailPage({
+    super.key,
+    required this.store,
+    required this.bookId,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -940,7 +976,12 @@ class BookDetailPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Center(child: V14(store).coverWidget(book, width: 140)),
+              Center(
+                child: V14(
+                  store,
+                  filePicker: filePicker,
+                ).coverWidget(book, width: 140),
+              ),
               const SizedBox(height: 16),
               Text(
                 book.title,
@@ -979,36 +1020,46 @@ class BookDetailPage extends StatelessWidget {
                     MidadPrimaryButton(
                       label: 'اقرأ الآن',
                       icon: Icons.menu_book_outlined,
-                      onPressed: () => V14(store).readBook(context, book),
+                      onPressed: () => V14(
+                        store,
+                        filePicker: filePicker,
+                      ).readBook(context, book),
                     ),
                   MidadSecondaryButton(
                     label: 'إدارة الغلاف',
                     icon: Icons.image_outlined,
-                    onPressed: () => V14(store).chooseCover(context, book),
+                    onPressed: () => V14(
+                      store,
+                      filePicker: filePicker,
+                    ).chooseCover(context, book),
                   ),
                   MidadSecondaryButton(
                     label: 'حزمة تصدير الكتاب',
                     icon: Icons.archive_outlined,
-                    onPressed: () => V14(store).exportPackage(
-                      context,
-                      name: 'midad-book-${book.id}',
-                      data: {
-                        'book': book.toJson(),
-                        'quotes': store
-                            .quotesForBook(book)
-                            .map((q) => q.toJson())
-                            .toList(),
-                        'notes': store
-                            .notesForBook(book.id)
-                            .map((n) => n.toJson())
-                            .toList(),
-                        'sessions': store
-                            .sessionsForBook(book.id)
-                            .map((e) => e.toJson())
-                            .toList(),
-                      },
-                      included: V14(store).forParent('book', book.id),
-                    ),
+                    onPressed: () =>
+                        V14(store, filePicker: filePicker).exportPackage(
+                          context,
+                          name: 'midad-book-${book.id}',
+                          data: {
+                            'book': book.toJson(),
+                            'quotes': store
+                                .quotesForBook(book)
+                                .map((q) => q.toJson())
+                                .toList(),
+                            'notes': store
+                                .notesForBook(book.id)
+                                .map((n) => n.toJson())
+                                .toList(),
+                            'sessions': store
+                                .sessionsForBook(book.id)
+                                .map((e) => e.toJson())
+                                .toList(),
+                          },
+                          included: V14(
+                            store,
+                            filePicker: filePicker,
+                          ).forParent('book', book.id),
+                        ),
                   ),
                 ],
               ),
@@ -1021,8 +1072,10 @@ class BookDetailPage extends StatelessWidget {
                     subtitle: Text('${mark['page'] ?? mark['location'] ?? ''}'),
                   ),
               ],
-              V14(store)
-                  .attachmentSection(context, 'book', book.id, book.title),
+              V14(
+                store,
+                filePicker: filePicker,
+              ).attachmentSection(context, 'book', book.id, book.title),
               const SizedBox(height: 16),
               DashboardCard(
                 title: AppStrings.updateProgress,

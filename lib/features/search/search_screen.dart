@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/widgets/common.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../quotes/quotes_screen.dart';
@@ -13,7 +14,12 @@ import '../v14/v14_hub.dart';
 /// opens the original record, back preserves query/filter/scroll.
 class GlobalSearchScreen extends StatefulWidget {
   final MidadStore store;
-  const GlobalSearchScreen({super.key, required this.store});
+  final FilePickerAdapter filePicker;
+  const GlobalSearchScreen({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
   @override
   State<GlobalSearchScreen> createState() => _State();
 }
@@ -52,7 +58,7 @@ class _State extends State<GlobalSearchScreen> {
           midadSnack(context, AppStrings.resultUnavailable);
           return;
         }
-        openBook(context, store, book);
+        openBook(context, store, book, filePicker: widget.filePicker);
       case 'quotes':
         final q = store.quotes.where((e) => e.id == hit.id).firstOrNull;
         if (q == null) {
@@ -71,17 +77,23 @@ class _State extends State<GlobalSearchScreen> {
           midadSnack(context, AppStrings.resultUnavailable);
           return;
         }
-        openEditor(context, store, entry: w);
+        openEditor(context, store, entry: w, filePicker: widget.filePicker);
       case 'salon':
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => SalonDetailPage(store: store, sessionId: hit.id),
+            builder: (_) => SalonDetailPage(
+              store: store,
+              sessionId: hit.id,
+              filePicker: widget.filePicker,
+            ),
           ),
         );
       case 'assets':
-        final asset = V14(store).byId(hit.id);
-        if (asset != null) V14(store).openAsset(context, asset);
+        final asset = V14(store, filePicker: widget.filePicker).byId(hit.id);
+        if (asset != null) {
+          V14(store, filePicker: widget.filePicker).openAsset(context, asset);
+        }
       case 'notes':
         final n = store.notes.where((e) => e.id == hit.id).firstOrNull;
         final book = n == null ? null : store.bookById(n.bookId);
@@ -89,11 +101,14 @@ class _State extends State<GlobalSearchScreen> {
           midadSnack(context, AppStrings.resultUnavailable);
           return;
         }
-        openBook(context, store, book);
+        openBook(context, store, book, filePicker: widget.filePicker);
       default:
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => WritingScreen(store: store)),
+          MaterialPageRoute(
+            builder: (_) =>
+                WritingScreen(store: store, filePicker: widget.filePicker),
+          ),
         );
     }
   }

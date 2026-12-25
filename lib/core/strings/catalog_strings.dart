@@ -46,4 +46,6 @@ class AppStringsCatalog {
   // ---- Salon ----
 
   static const sortAuthor = 'المؤلف';
+  static const colBook = 'الكتاب';
+  static String famousWork(String work) => 'أشهر أعماله: «$work»';
 }

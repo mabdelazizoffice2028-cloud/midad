@@ -91,10 +91,6 @@ class AppStringsSettings {
 
   // ---- BRD additions ----
 
-  static const exportSelected = 'تصدير المحدد';
-
-  static const selectForExport = 'تحديد للتصدير';
-
   static const generalTextSize = 'حجم خط الواجهة';
 
   static const soundsLabel = 'أصوات الواجهة الخفيفة';
@@ -113,8 +109,6 @@ class AppStringsSettings {
   static const restoreEncrypted = 'استعادة نسخة مشفرة';
 
   static const wrongPassword = 'كلمة المرور غير صحيحة أو النسخة تالفة.';
-
-  static const initialPrefs = 'تفضيلات أولية (يمكن تغييرها لاحقًا)';
 
   static const aboutCredits =
       'الخط: أميري (Amiri) برخصة SIL Open Font License 1.1';

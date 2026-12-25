@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../library/library_screen.dart';
 import '../writing/writing_screen.dart';
@@ -26,7 +27,12 @@ String salonTypeLabel(String type) => switch (type) {
 
 class SalonScreen extends StatefulWidget {
   final MidadStore store;
-  const SalonScreen({super.key, required this.store});
+  final FilePickerAdapter filePicker;
+  const SalonScreen({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
   @override
   State<SalonScreen> createState() => _SalonState();
 }
@@ -149,6 +155,7 @@ class _SalonState extends State<SalonScreen> {
                                 builder: (_) => SalonDetailPage(
                                   store: store,
                                   sessionId: d.id,
+                                  filePicker: widget.filePicker,
                                 ),
                               ),
                             ),
@@ -197,10 +204,12 @@ class _SalonState extends State<SalonScreen> {
 class SalonDetailPage extends StatelessWidget {
   final MidadStore store;
   final String sessionId;
+  final FilePickerAdapter filePicker;
   const SalonDetailPage({
     super.key,
     required this.store,
     required this.sessionId,
+    this.filePicker = const SystemFilePickerAdapter(),
   });
   @override
   Widget build(BuildContext context) {
@@ -273,6 +282,7 @@ class SalonDetailPage extends StatelessWidget {
                       context,
                       store,
                       store.bookById(session.bookId)!,
+                      filePicker: filePicker,
                     ),
                   ),
                 ),
@@ -290,6 +300,7 @@ class SalonDetailPage extends StatelessWidget {
               block(AppStrings.salonSummaryField, session.summary),
               V14(
                 store,
+                filePicker: filePicker,
               ).attachmentSection(context, 'salon', session.id, session.title),
               const SectionHeader(title: AppStrings.linkedItems),
               for (final id in session.linkedBookIds)
@@ -299,8 +310,12 @@ class SalonDetailPage extends StatelessWidget {
                     child: QuickActionCard(
                       label: store.bookById(id)!.title,
                       icon: Icons.menu_book_outlined,
-                      onTap: () =>
-                          openBook(context, store, store.bookById(id)!),
+                      onTap: () => openBook(
+                        context,
+                        store,
+                        store.bookById(id)!,
+                        filePicker: filePicker,
+                      ),
                     ),
                   ),
               for (final id in session.linkedQuoteIds)
@@ -325,7 +340,12 @@ class SalonDetailPage extends StatelessWidget {
                       category: w.category,
                       dateLabel: fmtDate(w.updatedAt),
                       draft: w.status != 'complete',
-                      onTap: () => openEditor(context, store, entry: w),
+                      onTap: () => openEditor(
+                        context,
+                        store,
+                        entry: w,
+                        filePicker: filePicker,
+                      ),
                     ),
                   ),
             ],

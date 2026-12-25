@@ -110,3 +110,25 @@ correct. Fixed and completed:
 Still deferred (unchanged reasons): EPUB Arabic detail codes,
 MidadStore/V14 internal split, writing/reading/settings controllers,
 reminder service snapshot contract.
+
+## Section 2 cleanup after second external review (2026-12-25)
+Verified each claim in actual code before applying; all were correct.
+Round 2 deep separation was NOT started, pending reviewer/Hamada go-ahead
+after the verification pack.
+1. Removed 8x stacked `@override` above 7 LibraryRepository methods in
+   `midad_store.dart` (exportJson, importJsonSafe, bookById, isDuplicate,
+   upsertBook, deleteBook, setProgress); repo-wide scan found no other
+   stacked-annotation artifacts.
+2. `filePicker` threaded consistently AppShell -> Home/Library/Writing/
+   Salon/GlobalSearch -> BookDetailPage/SalonDetailPage/WritingEditorPage
+   -> every V14 call site; no `V14(store)` without picker remains in lib/.
+   Safe const default kept for existing widget tests.
+3. String placements corrected with exact copy preserved: linkedItems to
+   Salon; exportSelected/selectForExport to Writing; colBook/famousWork
+   to Catalog; initialPrefs to Onboarding; linkQuotes/linkWritings grouped
+   with linkBooks in Salon. Facade updated accordingly.
+4. BookFormPage cover selector throwaway `BookCover(...).colorIndex == i`
+   simplified to `context.palette.softSurface`; identical rendered visual.
+5. Verification: `flutter analyze` No issues found; `flutter test`
+   175/175 passed including home_golden_test.dart. No pubspec/android/
+   workflow changes; zero visual/feature/copy/schema/backup change.

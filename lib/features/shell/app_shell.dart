@@ -62,7 +62,10 @@ class _AppShellState extends State<AppShell> {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => GlobalSearchScreen(store: store),
+                  builder: (_) => GlobalSearchScreen(
+                    store: store,
+                    filePicker: widget.filePicker,
+                  ),
                 ),
               ),
             ),
@@ -132,11 +135,21 @@ class _AppShellState extends State<AppShell> {
                           HomeScreen(
                             store: store,
                             goTo: goTo,
+                            filePicker: widget.filePicker,
                             clock: widget.clock,
                           ),
-                          LibraryScreen(store: store),
-                          WritingScreen(store: store),
-                          SalonScreen(store: store),
+                          LibraryScreen(
+                            store: store,
+                            filePicker: widget.filePicker,
+                          ),
+                          WritingScreen(
+                            store: store,
+                            filePicker: widget.filePicker,
+                          ),
+                          SalonScreen(
+                            store: store,
+                            filePicker: widget.filePicker,
+                          ),
                         ].indexed)
                           Positioned.fill(
                             // Offstage + TickerMode keep hidden pages out

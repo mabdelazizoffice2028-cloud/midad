@@ -65,7 +65,7 @@ class AppStrings {
   static const writeSomethingFirst = AppStringsWriting.writeSomethingFirst;
   static const kindEntry = AppStringsWriting.kindEntry;
   static const addToWishlist = AppStringsLibrary.addToWishlist;
-  static String famousWork(String work) => AppStringsLibrary.famousWork(work);
+  static String famousWork(String work) => AppStringsCatalog.famousWork(work);
   static String addedToWishlist(String work) =>
       AppStringsLibrary.addedToWishlist(work);
   static const colField = AppStringsCatalog.colField;
@@ -215,11 +215,11 @@ class AppStrings {
   static const convertIdea = AppStringsWriting.convertIdea;
   static const linkIdea = AppStringsWriting.linkIdea;
   static const ideaKept = AppStringsWriting.ideaKept;
-  static const exportSelected = AppStringsSettings.exportSelected;
-  static const selectForExport = AppStringsSettings.selectForExport;
+  static const exportSelected = AppStringsWriting.exportSelected;
+  static const selectForExport = AppStringsWriting.selectForExport;
   static const sortModified = AppStringsWriting.sortModified;
   static const sortCreated = AppStringsWriting.sortCreated;
-  static const linkedItems = AppStringsSearch.linkedItems;
+  static const linkedItems = AppStringsSalon.linkedItems;
   static const searchTitle = AppStringsSearch.searchTitle;
   static const searchHint = AppStringsSearch.searchHint;
   static const filterAll = AppStringsSearch.filterAll;
@@ -242,7 +242,7 @@ class AppStrings {
   static const skip = AppStringsOnboarding.skip;
   static const next = AppStringsOnboarding.next;
   static const startUsing = AppStringsOnboarding.startUsing;
-  static const initialPrefs = AppStringsSettings.initialPrefs;
+  static const initialPrefs = AppStringsOnboarding.initialPrefs;
   static const aboutCredits = AppStringsSettings.aboutCredits;
   static const aboutPrivacy = AppStringsSettings.aboutPrivacy;
   static const componentShowcase = AppStringsSettings.componentShowcase;
@@ -300,7 +300,7 @@ class AppStrings {
   static const chooseOrTypeBook = AppStringsLibrary.chooseOrTypeBook;
   static const inYourLibrary = AppStringsLibrary.inYourLibrary;
   static const searchSunnahBooks = AppStringsCatalog.searchSunnahBooks;
-  static const colBook = AppStringsLibrary.colBook;
+  static const colBook = AppStringsCatalog.colBook;
   static const libraryOwner = AppStringsSettings.libraryOwner;
   static const libraryInNumbers = AppStringsLibrary.libraryInNumbers;
   static const booksLabel = AppStringsLibrary.booksLabel;
@@ -389,7 +389,7 @@ class AppStrings {
   static const browseQuotes = AppStringsQuotes.browseQuotes;
   static const noQuotesForDay = AppStringsQuotes.noQuotesForDay;
   static const savedQuotes = AppStringsQuotes.savedQuotes;
-  static const linkQuotes = AppStringsQuotes.linkQuotes;
+  static const linkQuotes = AppStringsSalon.linkQuotes;
   static const filterQuotes = AppStringsSearch.filterQuotes;
   static const exportQuotesMd = AppStringsQuotes.exportQuotesMd;
   static const exportQuotesTxt = AppStringsQuotes.exportQuotesTxt;
@@ -428,7 +428,7 @@ class AppStrings {
   static const recentWriting = AppStringsWriting.recentWriting;
   static const continueWriting = AppStringsWriting.continueWriting;
   static const newWriting = AppStringsWriting.newWriting;
-  static const linkWritings = AppStringsWriting.linkWritings;
+  static const linkWritings = AppStringsSalon.linkWritings;
   static const filterWriting = AppStringsSearch.filterWriting;
   static const settingsReadingWriting =
       AppStringsSettings.settingsReadingWriting;

@@ -58,8 +58,6 @@ class AppStringsQuotes {
 
   static const savedQuotes = 'الاقتباسات المحفوظة';
 
-  static const linkQuotes = 'ربط اقتباسات';
-
   static const exportQuotesMd = 'تصدير الاقتباسات Markdown';
 
   static const exportQuotesTxt = 'تصدير الاقتباسات TXT';

@@ -10,12 +10,18 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models/models.dart';
 import '../../data/reliability/editor_draft_file.dart';
+import '../../data/platform/file_picker_adapter.dart';
 import '../../data/repositories/midad_store.dart';
 import '../v14/v14_hub.dart';
 
 class WritingScreen extends StatefulWidget {
   final MidadStore store;
-  const WritingScreen({super.key, required this.store});
+  final FilePickerAdapter filePicker;
+  const WritingScreen({
+    super.key,
+    required this.store,
+    this.filePicker = const SystemFilePickerAdapter(),
+  });
   @override
   State<WritingScreen> createState() => _WritingState();
 }
@@ -71,7 +77,11 @@ class _WritingState extends State<WritingScreen> {
                     label: AppStrings.newWriting,
                     icon: Icons.edit_outlined,
                     height: 52,
-                    onPressed: () => openEditor(context, store),
+                    onPressed: () => openEditor(
+                      context,
+                      store,
+                      filePicker: widget.filePicker,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -202,7 +212,8 @@ class _WritingState extends State<WritingScreen> {
                   message: AppStrings.writingsEmpty,
                   icon: Icons.edit_note_outlined,
                   actionLabel: AppStrings.newWriting,
-                  onAction: () => openEditor(context, store),
+                  onAction: () =>
+                      openEditor(context, store, filePicker: widget.filePicker),
                 )
               else
                 for (final w in entries)
@@ -228,7 +239,12 @@ class _WritingState extends State<WritingScreen> {
                             category: w.category,
                             dateLabel: fmtDate(w.updatedAt),
                             draft: w.status != 'complete',
-                            onTap: () => openEditor(context, store, entry: w),
+                            onTap: () => openEditor(
+                              context,
+                              store,
+                              entry: w,
+                              filePicker: widget.filePicker,
+                            ),
                           ),
                         ),
                         PopupMenuButton<String>(
@@ -312,7 +328,12 @@ class _WritingState extends State<WritingScreen> {
                                 onPressed: () {
                                   final entry = store.convertIdeaToEntry(idea);
                                   midadSnack(context, AppStrings.ideaKept);
-                                  openEditor(context, store, entry: entry);
+                                  openEditor(
+                                    context,
+                                    store,
+                                    entry: entry,
+                                    filePicker: widget.filePicker,
+                                  );
                                 },
                                 child: Text(AppStrings.convertIdea),
                               ),
@@ -448,11 +469,20 @@ class _WritingState extends State<WritingScreen> {
   }
 }
 
-void openEditor(BuildContext context, MidadStore store, {WritingEntry? entry}) {
+void openEditor(
+  BuildContext context,
+  MidadStore store, {
+  WritingEntry? entry,
+  FilePickerAdapter filePicker = const SystemFilePickerAdapter(),
+}) {
   Navigator.push(
     context,
     MaterialPageRoute(
-      builder: (_) => WritingEditorPage(store: store, existing: entry),
+      builder: (_) => WritingEditorPage(
+        store: store,
+        existing: entry,
+        filePicker: filePicker,
+      ),
     ),
   );
 }
@@ -472,6 +502,7 @@ void openEditor(BuildContext context, MidadStore store, {WritingEntry? entry}) {
 class WritingEditorPage extends StatefulWidget {
   final MidadStore store;
   final WritingEntry? existing;
+  final FilePickerAdapter filePicker;
 
   /// Injectable for tests; production writes per-record draft files
   /// under the application documents directory.
@@ -485,6 +516,7 @@ class WritingEditorPage extends StatefulWidget {
     super.key,
     required this.store,
     this.existing,
+    this.filePicker = const SystemFilePickerAdapter(),
     this.draftStore,
     this.draftDebounce = const Duration(milliseconds: 1200),
     this.draftMaxWait = const Duration(seconds: 10),
@@ -905,42 +937,50 @@ class _EditorState extends State<WritingEditorPage>
                       builder: (c) => SafeArea(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(16),
-                          child: V14(store).attachmentSection(
-                            c,
-                            'writing',
-                            entry.id,
-                            entry.title,
-                          ),
+                          child: V14(store, filePicker: widget.filePicker)
+                              .attachmentSection(
+                                c,
+                                'writing',
+                                entry.id,
+                                entry.title,
+                              ),
                         ),
                       ),
                     );
                   }),
                   _tool(Icons.history_outlined, 'سجل الإصدارات', () {
-                    V14(store)
-                        .openHistory(context, 'writing', entry.id, (payload) {
-                          store.snapshotVersion(
-                            'writing',
-                            entry.id,
-                            entry.toJson(),
-                            'preRestoreSnapshot',
-                          );
-                          widget.store.clearCheckpoint(entry.id);
-                          draftStore.delete(entry.id);
-                          titleCtl.text = '${payload['title'] ?? ''}';
-                          bodyCtl.text = '${payload['body'] ?? ''}';
-                          _scheduleSave();
-                        });
+                    V14(store, filePicker: widget.filePicker).openHistory(
+                      context,
+                      'writing',
+                      entry.id,
+                      (payload) {
+                        store.snapshotVersion(
+                          'writing',
+                          entry.id,
+                          entry.toJson(),
+                          'preRestoreSnapshot',
+                        );
+                        widget.store.clearCheckpoint(entry.id);
+                        draftStore.delete(entry.id);
+                        titleCtl.text = '${payload['title'] ?? ''}';
+                        bodyCtl.text = '${payload['body'] ?? ''}';
+                        _scheduleSave();
+                      },
+                    );
                   }),
                   _tool(Icons.archive_outlined, 'حزمة تصدير', () {
                     _syncEntry();
-                    V14(store).exportPackage(
+                    V14(store, filePicker: widget.filePicker).exportPackage(
                       context,
                       name: 'midad-writing-${entry.id}',
                       data: {
                         'writing': entry.toJson(),
                         'markdown': store.exportWritings([entry]),
                       },
-                      included: V14(store).forParent('writing', entry.id),
+                      included: V14(
+                        store,
+                        filePicker: widget.filePicker,
+                      ).forParent('writing', entry.id),
                     );
                   }),
                   _tool(Icons.copy_outlined, AppStrings.copy, () {

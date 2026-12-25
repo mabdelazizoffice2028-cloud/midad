@@ -699,13 +699,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
 
   /// Human-readable backup document; format and checksum unchanged.
   @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   String exportJson() => _encodeDocument(pretty: true);
 
   /// The same document without indentation for the on-device copy:
@@ -973,13 +966,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
   /// Restore with safety backup + rollback (BRD §11.3). Atomic in effect:
   /// data swaps only after full validation; a failed save rolls back.
   @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   Future<bool> importJsonSafe(String raw) async {
     final decoded = _decodeValidBackup(raw);
     if (decoded == null) return false;
@@ -1035,13 +1021,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
       books.where((b) => b.readingStatus == ReadingStatus.reading).toList();
 
   @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   Book? bookById(String? id) {
     for (final b in books) {
       if (b.id == id) return b;
@@ -1050,13 +1029,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
   }
 
   @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   bool isDuplicate(Book candidate) => books.any(
     (b) =>
         b.id != candidate.id &&
@@ -1064,13 +1036,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
         normalizeArabic(b.author) == normalizeArabic(candidate.author),
   );
 
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   @override
   void upsertBook(Book book) {
     _normalizeBook(book);
@@ -1086,13 +1051,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
   /// Book deletion choices (BRD §12.4): book only, or book + related.
   /// Everything goes to Recently Deleted; sessions are kept either way
   /// unless related deletion is chosen (then they move too via payload).
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   @override
   void deleteBook(String id, {bool includeRelated = false}) {
     final i = books.indexWhere((b) => b.id == id);
@@ -1155,13 +1113,6 @@ class MidadStore extends ChangeNotifier implements LibraryRepository {
   }
 
   /// Independent progress update (BRD §5.8), no session required.
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
-  @override
   @override
   void setProgress(Book book, int page) {
     book.currentPage = page;

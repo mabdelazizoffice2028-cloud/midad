@@ -8,8 +8,6 @@ class AppStringsSearch {
 
   static const searchAction = 'بحث';
 
-  static const linkedItems = 'المرتبط بهذه الجلسة';
-
   static const searchTitle = 'البحث الشامل';
 
   static const searchHint = 'ابحث في كتبك واقتباساتك وكتاباتك…';
