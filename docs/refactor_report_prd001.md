@@ -102,7 +102,7 @@ correct. Fixed and completed:
 8. Cards split into per-card files; spacing/icon values replaced with
    exact-value AppSpacing tokens; QuickActionCard style moved to
    AppTypography.quickAction with identical TextStyle values.
-9. Verification: `flutter analyze` no issues; `flutter test` 174/174
+9. Verification: `flutter analyze` no issues; `flutter test` 175/175 (incl. injected-picker streaming-flags test and home golden)
    passed (concurrency=1, TMPDIR on workspace disk after /tmp tmpfs
    filled during parallel large-file tests; streaming suite passes).
    pubspec dependencies and version 1.3.0+5 unchanged; schema 4, backup

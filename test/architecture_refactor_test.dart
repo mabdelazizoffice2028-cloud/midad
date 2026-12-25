@@ -9,6 +9,8 @@ import 'package:midad/data/assets/asset_service.dart';
 import 'package:midad/data/assets/asset_validation.dart';
 import 'package:midad/data/file_signature.dart';
 import 'package:midad/data/models/models.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:midad/data/platform/file_picker_adapter.dart';
 import 'package:midad/data/repositories/midad_store.dart';
 
 void main() {
@@ -70,6 +72,20 @@ void main() {
       read('lib/core/widgets/cards/cards.dart'),
       isNot(contains('class BookCard')),
     );
+  });
+
+  test('injected file picker receives streaming flags', () async {
+    final fake = _FakeFilePicker();
+    final service = AssetService(filePicker: fake);
+    final result = await service.importFiles(
+      parentType: 'book',
+      parentId: 'b1',
+      allowMultiple: false,
+    );
+    expect(result.cancelled, isTrue);
+    expect(fake.withReadStream, isTrue);
+    expect(fake.withData, isTrue);
+    expect(fake.allowMultiple, isFalse);
   });
 
   test('token propagation source: progress uses canonical motion token', () {
@@ -192,4 +208,23 @@ void main() {
     final text = latin1.decode(bytes);
     expect(text.indexOf('a.txt') < text.indexOf('b.bin'), isTrue);
   });
+}
+
+class _FakeFilePicker implements FilePickerAdapter {
+  bool? withReadStream;
+  bool? withData;
+  bool? allowMultiple;
+  @override
+  Future<FilePickerResult?> pickFiles({
+    required FileType type,
+    List<String>? allowedExtensions,
+    bool allowMultiple = false,
+    bool withReadStream = false,
+    bool withData = true,
+  }) async {
+    this.withReadStream = withReadStream;
+    this.withData = withData;
+    this.allowMultiple = allowMultiple;
+    return null;
+  }
 }
